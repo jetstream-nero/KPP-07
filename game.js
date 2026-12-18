@@ -207,18 +207,24 @@ function render(t){
     }
     box(100,bottom-7,600,9,'#0e1011');
   }
+  if(near||recoil)atGlass(t*1000);
   c.drawImage(booth,0,0);
   for(let i=0;i<28;i++)glow(119+Math.sin(i*.22+t*2)*4,331-i*1.6,6+i*.24,4,'#dfd0b412');
   c.globalAlpha=.55;c.drawImage(grain,-int(70),-int(50),875,510);c.globalAlpha=1;
 }
 // Web Audio. All transient sounds share the same short noise buffer.
 const audio=(()=>{
-  let ctx,master,noise;
+  let ctx,master,noise,bass;
   function start(){
     if(ctx){if(ctx.state==='suspended')ctx.resume();return}
     if(!window.AudioContext)return;
     ctx=new AudioContext();
     master=ctx.createGain();master.connect(ctx.destination);
+    bass=ctx.createGain();bass.gain.value=0;bass.connect(master);
+    for(const frequency of [36,41,73]){
+      const oscillator=ctx.createOscillator();
+      oscillator.frequency.value=frequency;oscillator.connect(bass);oscillator.start();
+    }
     noise=ctx.createBuffer(1,ctx.sampleRate*5,ctx.sampleRate);
     const data=noise.getChannelData(0);
     for(let i=0;i<data.length;i++)data[i]=rand(2)-1;
@@ -273,7 +279,21 @@ const audio=(()=>{
       play(61,.32,.6);play(260,.6,.48,true);
       play(2400,.1,1.65,true);play(1132,.035,1.35);play(1141,.03,1.25);
     },
-    alarm:()=>{play(39,.25,2.7);play(44,.2,2.4);play(87,.1,2.2);play(600,.25,2,true)},
+    weight:on=>{if(ctx)bass.gain.setTargetAtTime(on ? .042 : 0,ctx.currentTime,on?1.5:.08)},
+    breathe:()=>{
+      if(!ctx)return;
+      const src=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain();
+      src.buffer=noise;filter.type='bandpass';filter.frequency.value=950;
+      const t=ctx.currentTime;
+      gain.gain.setValueCurveAtTime([0,.045,.12,.02,0,.025,.085,.05,.01,0],t,3.2);
+      filter.frequency.linearRampToValueAtTime(420,t+3.2);
+      src.connect(filter);filter.connect(gain);gain.connect(master);src.start();src.stop(t+3.2);
+    },
+    roof:()=>{for(const dt of [0,.28,.74]){play(155,.046,.2,false,dt);play(700,.08,.14,true,dt)}},
+    knock:()=>{play(55,.27,.87);play(242,.15,.25);play(3100,.31,.16,true)},
+    alarm:()=>{
+      for(let i=0;i<10;i++)play(10500,.12,.16,true,.48+i*.081);
+      play(14000,.13,.8,true,.51);play(39,.25,2.7);play(44,.2,2.4);play(87,.1,2.2);play(600,.25,2,true)},
     clang:()=>{play(1300,.47,.31,true);[87,176,327,607].forEach((f,i)=>play(f,.16/(i+1),.68))}
   };
 })();
@@ -295,7 +315,7 @@ function speaker(){
 }
 speaker();
 sound.onclick=()=>{muted=!muted;audio.mute(muted);speaker()};
-const shiftDate='2026-12-18';
+let shiftDate='2026-12-18';
 const formatDate=date=>date.split('-').reverse().join('.');
 document.querySelectorAll('.date').forEach(el=>el.textContent=formatDate(shiftDate));
 const profiles=[
@@ -318,6 +338,7 @@ let queue=[],person,boom=0;
 const main=$('main'), lamps=document.querySelectorAll('.lamp');
 let missing=new Set(),schedule=[],lastTick=0;
 function switchUV(on){
+  if(on&&deadline)repel();
   main.classList.toggle('uv',on);
   for(const lamp of lamps)lamp.setAttribute('aria-pressed',String(on));
 }
@@ -354,7 +375,7 @@ function prepareShift(){
   const mini=$('#poster canvas').getContext('2d');
   mini.clearRect(0,0,42,23);
   mini.imageSmoothingEnabled=false;
-  const count=2+int(2);
+  const count=night===3?3:2;
   for(let i=0;i<count;i++){
     const profile=draw(pool),[name,job,,width,height]=profile;
     missing.add(name);
@@ -368,9 +389,9 @@ function prepareShift(){
     row.append(img,label);list.append(row);
   }
   lastTick=0;
-  const types=['radio','blackout'];
-  schedule=[{at:35000+int(30000),type:draw(types)},{at:125000+int(30000),type:draw(types)}];
-  if(int(2))schedule.push({at:210000+int(25000),type:pick(['radio','blackout'])});
+  const types=[[],['blackout','radio'],['radio','blackout','blackout'],
+    ['blackout','radio','blackout','blackout','radio','blackout']][night];
+  schedule=types.map((type,i)=>({type,at:26000+i*245000/types.length+int(15000)}));
 }
 function endEvent(){
   main.classList.remove('blackout');
@@ -386,7 +407,7 @@ function nightEvents(now){
     if(now-since>=4000){endEvent();enter('idle','Ожидание')}
     return;
   }
-  if(state!=='idle'||!schedule.length||elapsed<schedule[0].at||elapsed>295000||
+  if(deadline||state!=='idle'||!schedule.length||elapsed<schedule[0].at||elapsed>295000||
      now<warningUntil||document.querySelector('dialog[open]'))return;
   const {type}=schedule.shift();
   enter(type,'Помехи');
@@ -414,7 +435,9 @@ function darkness(ms){
 function generate(){
   if(!queue.length){
     const people=profiles.slice(),legacy=['name','expiry','sector','stamp','speech','eyes'];
-    const faults=['uv',null,null,null,null,null,null];
+    const faults=['uv',...Array(10-2*night).fill(null)];
+    if(night>=2)faults.push('interview');
+    if(night===3)faults.push('interview');
     while(faults.length<profiles.length-missing.size)faults.push(draw(legacy));
     while(people.length){
       const profile=draw(people);
@@ -425,7 +448,7 @@ function generate(){
   const spoken=fault==='name'?pick(profiles.filter(p=>p[0]!==name&&!missing.has(p[0])))[0]:name;
   const message=fault==='speech'?pick(['Зачем иду? Не скажу.','На мне чужая кожа. '+purpose,'Я… не помню, как дышать. '+purpose]):purpose;
   const greeting=pick(['Доброй ночи. Я ','Здравствуйте. Меня зовут ','Вечер добрый. Я ']);
-  return {marked:fault!=='uv',name,job,width,height,spoken,phrase:greeting+spoken+'. '+message,
+  return {interview:fault==='interview',marked:fault!=='uv',name,job,width,height,spoken,phrase:greeting+spoken+'. '+message,
     sector:pick(fault==='sector'?['Сектор А','Закрытый']:['Сектор Б','Общий']),
     expiry:pick(fault==='expiry'?['2026-12-17','2025-12-29']:[shiftDate,'2026-12-31','2027-01-03']),
     stamp:fault==='stamp'?pick(['АННУЛИРОВАНО','']):'ОДОБРЕНО',
@@ -433,6 +456,7 @@ function generate(){
     eye:pick(['#fff4c9','#cbecff','#d9ffc9']),eyeWidth:7+int(5)};
 }
 function violation(p){
+  if(p.interview)return 'Нечеловеческий ответ';
   if(missing.has(p.name))return 'В ориентировке';
   if(!p.marked)return 'Нет водяного знака';
   if(p.name!==p.spoken)return 'Имя не совпадает';
@@ -488,7 +512,7 @@ ask.onclick=()=>{
 function decide(admit){
   const danger=!!violation(person);
   if(admit){
-    if(danger)fatal=true;
+    if(danger){fatal=true;repel()}
     else passed++;
   }else if(danger){
     repelled++;impact=true;
@@ -501,27 +525,165 @@ function decide(admit){
 function closePapers(){
   for(const el of document.querySelectorAll('dialog[open]'))el.close();
 }
+const saveKey='kpp07.completed.v1';
+let completed=0,night=1,selected=1;
+function storageWarning(){
+  $('#save').textContent='Хранилище недоступно. Прогресс сохранится только до перезагрузки.';
+}
+try{
+  const saved=Number(localStorage.getItem(saveKey));
+  if([1,2,3].includes(saved))completed=saved;
+}catch{storageWarning()}
+const choices=[...document.querySelectorAll('#nights button')];
+const missions=[
+  'Первая смена · Сверяйте имена с ориентировками. Ищите SEC-07 под УФ-лампой.',
+  'Подмена · Проверяйте цель визита даже с идеальным пропуском. Глаза в вентиляции? Включите УФ или закройте ставни за 6 секунд.',
+  'Кошмар · Частые сбои света. Допрашивайте каждого. От Наблюдателя спасут УФ или ставни. У вас 6 секунд.'
+];
+function selectNight(n){
+  selected=Math.min(3,completed+1,n);
+  choices.forEach((b,i)=>{
+    b.disabled=i>completed;
+    b.setAttribute('aria-pressed',String(i+1===selected));
+    b.textContent='Ночь '+(i+1)+(i<completed?' ✓':'');
+  });
+  $('#mission').textContent=missions[selected-1];
+  if(state==='intro')$('#badge').textContent=(17+selected)+'.12.2026 · 00:00 — 06:00';
+  else $('#start').textContent=selected===night?'Сыграть ещё раз':'Заступить на смену';
+}
+choices.forEach((b,i)=>b.onclick=()=>selectNight(i+1));
+const full=$('#full');
+full.onclick=async()=>{
+  try{
+    if(document.fullscreenElement)await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+  }catch{full.title='Браузер запретил полный экран. Используйте кнопку плеера.'}
+};
+document.onfullscreenchange=()=>{
+  full.title=document.fullscreenElement?'Выйти из полного экрана':'На весь экран';
+  full.setAttribute('aria-label',full.title);
+};
+const watch=$('#watch');
+let nextWatch=0,deadline=0,watchDeath=false,nextNoise=0,heavy=false;
+let reading=0,near=0,recoil=0,illusion=null,nextVision=0;
+function resetNight(){
+  night=selected;
+  shiftDate='2026-12-'+(17+night);
+  document.querySelectorAll('.date').forEach(el=>el.textContent=formatDate(shiftDate));
+  $('.shift').textContent='Ночь '+night+(night===3?' · Кошмар':'');
+  $('#special').textContent=night===1?'Не задерживайтесь над бумагами. За стеклом кто-то есть.':
+    'Уточняйте цель. Обратная речь, угрозы или красная вспышка глаз — отказ. Наблюдатель гасит лампу. Нажмите на глаза, включите УФ или закройте ставни за 6 секунд.';
+  nextWatch=night===1?Infinity:performance.now()+(night===2?49000:24000)+int(15000);
+  nextNoise=nextVision=performance.now()+151000+int(9000);
+  watchDeath=heavy=false;
+  reading=near=recoil=0;
+}
+function repel(){
+  watch.hidden=true;deadline=0;
+  nextWatch=performance.now()+(night===3?30000:55000)+int(15000);
+}
+watch.onclick=()=>{audio.click();switchUV(true)};
+document.addEventListener('pointermove',e=>{
+  if(!deadline)return;
+  watch.style.setProperty('--x',(e.clientX/innerWidth-1)*90+'%');
+  watch.style.setProperty('--y',(e.clientY/innerHeight-.25)*36+'%');
+});
+function restoreText(){
+  if(illusion){
+    illusion.el.textContent=illusion.text;
+    illusion.paper.classList.remove('haunt');
+    illusion=null;
+  }
+}
+function stopReading(){
+  restoreText();
+  if(near>=1&&state!=='alarm'&&state!=='end'){
+    audio.knock();recoil=performance.now();
+  }
+  reading=near=0;
+  main.append(watch);
+}
+for(const paper of document.querySelectorAll('dialog:not(#cover)')){
+  paper.addEventListener('close',stopReading);
+}
+function startAlarm(observer){
+  watchDeath=observer;fatal=true;
+  repel();near=reading=recoil=0;
+  restoreText();closePapers();switchUV(false);
+  main.classList.add('alarm');audio.alarm();enter('alarm','Тревога');
+  gate.disabled=true;
+}
+function pressure(now){
+  const paper=$('dialog[open]');
+  const open=['idle','coming','talking','checking'].includes(state);
+  if(deadline&&now>=deadline){startAlarm(true);return}
+  if(!deadline&&now>=nextWatch&&open&&now-startTime<6*hour-6500){
+    deadline=now+6000;switchUV(false);
+    watch.hidden=false;audio.roof();
+  }
+  if(deadline&&watch.parentNode!==(paper||main))(paper||main).append(watch);
+  if(open&&paper&&paper.id!=='wanted'){
+    if(!reading)reading=now;
+    near=Math.min(1,Math.max(0,(now-reading-5800)/3000));
+  }
+  if(now-startTime<3*hour)return;
+  if(!heavy){audio.weight(true);heavy=true}
+  if(now>=nextNoise){
+    if(int(2))audio.breathe();else audio.roof();
+    nextNoise=now+12000+int(18000);
+  }
+  if(illusion&&now>illusion.until)restoreText();
+  if(reading&&paper&&now>nextVision&&!illusion){
+    const el=paper.id==='pass'?$('#name'):$('#rules li');
+    illusion={paper,el,text:el.textContent,until:now+370};
+    el.textContent=paper.id==='pass'?'ОН СМОТРИТ':'НЕ ВПУСКАЙ ЕГО';
+    paper.classList.add('haunt');
+    nextVision=now+18000+int(18000);
+  }
+}
+function atGlass(now){
+  const a=near||Math.max(0,1-Math.max(0,now-recoil-360)/490);
+  if(!a||(!near&&!recoil))return;
+  c.save();c.globalAlpha=a;
+  c.translate(400,190);c.scale(.35+1.6*a,.35+1.6*a);
+  c.beginPath();c.ellipse(0,12,124,153,0,0,7);c.fillStyle='#020306';c.fill();
+  for(const d of [-1,1]){
+    glow(d*54,-10,42,36,'#cfffff77');
+    c.beginPath();c.ellipse(d*54,-10,19,3+13*a,0,0,7);c.fillStyle='#e2eddb';c.fill();
+    box(d*54-4,-16,8,13,'#040404');
+  }
+  c.restore();
+}
+
 function finish(end){
+  repel();restoreText();near=reading=recoil=0;audio.weight(false);
+  if(end==='win'){
+    completed=Math.max(completed,night);
+    try{localStorage.setItem(saveKey,String(completed))}catch{storageWarning()}
+  }
   endEvent();switchUV(false);
   closePapers();
   $('main').classList.remove('alarm');
   result.hidden=true;
   enter('end','Конец смены');
   cover.dataset.end=end;
-  $('#badge').textContent='КПП-07 · '+$('time').textContent;
-  $('#headline').textContent={win:'Смена сдана',death:'Вы погибли',fired:'Вы уволены'}[end];
+  $('#badge').textContent='Ночь '+night+' · '+$('time').textContent;
+  $('#headline').textContent={win:night===3?'Вы выжили':'Смена сдана',death:'Вы погибли',fired:'Вы уволены'}[end];
   $('#brief').textContent={
     win:'Рассвело. Сменщик уже у ворот.',
-    death:'Вы впустили существо в Сектор Б.',
+    death:watchDeath?'Наблюдатель проник через вентиляцию.':'Вы впустили существо в Сектор Б.',
     fired:'Диспетчер отключил вашу рацию. Три сотрудника получили необоснованный отказ.'
   }[end]+'\nПропущено сотрудников — '+passed+'\nОтбито аномалий — '+repelled+'\nПредупреждений — '+warnings;
   $('#start').textContent='Сыграть ещё раз';
+  selectNight(end==='win'?night+1:night);
+  cover.append($('#tools'));
   cover.showModal();
 }
 cover.oncancel=e=>e.preventDefault();
 $('#start').onclick=()=>{
   cover.close();
-  prepareShift();
+  $('header').append($('#tools'));
+  resetNight();prepareShift();
   startTime=performance.now();
   passed=repelled=warnings=warningUntil=flashUntil=progress=boom=shutter=0;
   fatal=impact=false;queue=[];person=null;answer='';
@@ -530,7 +692,11 @@ $('#start').onclick=()=>{
 };
 function tick(now){
   if(state==='intro'||state==='end')return;
-  nightEvents(now);
+  if(!fatal&&warnings<3){
+    pressure(now);
+    if(!fatal)nightEvents(now);
+    if(night>1&&state==='idle'&&now-since>(night===2?9500:5200)&&!$('dialog[open]'))call.onclick();
+  }
   if(now>=warningUntil)result.hidden=true;
   const minutes=Math.min(360,Math.floor(Math.max(0,now-startTime)*60/hour));
   const clock=[Math.floor(minutes/60),minutes%60].map(n=>String(n).padStart(2,'0')).join(':');
@@ -541,10 +707,19 @@ function tick(now){
 function scare(ms){
   box(0,0,800,450,'#000e');
   glow(400,200,600,480,'rgba(230,15,4,'+(.34+.23*Math.sin(ms*.011))+')');
+  if(ms>=1420){
+    box(0,0,800,450,'black');
+    const k=Math.max(0,1-(ms-1420)/360);
+    if(k>0){
+      const h=2+448*k**12,w=800*Math.min(1,k*2);
+      box(400-w/2,225-h/2,w,h,'#cad7cf');glow(400,225,w*.7,15,'#edffff');
+    }
+    return;
+  }
   if(ms<500)return;
   c.save();
-  c.translate(400+int(14)-7,208+int(12)-6);
-  const zoom=Math.min(1.3,.42+(ms-500)/240);
+  c.translate(400+int(14)-7,258+int(12)-6);
+  const zoom=Math.min(2.95,.42+(ms-500)/81);
   c.scale(zoom,zoom);
   c.beginPath();c.ellipse(0,-5,152,214,0,0,7);c.fillStyle='#050203';c.fill();
   for(const d of [-1,0,1]){
@@ -556,6 +731,9 @@ function scare(ms){
     poly('#c49076',i*10,y,i*10+9,y,i*10+4,y+12+int(22));
   }
   c.restore();
+  if(ms>635&&ms<835&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    c.globalCompositeOperation='difference';box(0,0,800,450,'white');c.globalCompositeOperation='source-over';
+  }
   for(let i=0;i<16;i++){
     const y=int(430);
     c.drawImage(c.canvas,0,y,800,3+i,int(90)-45,y,800,3+i);
@@ -588,18 +766,21 @@ call.onclick=()=>{
   enter('coming','Шаги');
 };
 gate.onclick=()=>{
+  if(deadline)repel();
   if(['coming','talking','checking'].includes(state))decide(false);
   audio.slide();
   if(state==='closed')enter('opening','Открытие');
   else enter('closing','Закрытие');
 };
+selectNight(completed+1);
+cover.append($('#tools'));
 cover.showModal();
 function frame(now){
   tick(now);
   const elapsed=Math.max(0,now-since);
   if(state==='coming'){
-    progress=Math.min(1,elapsed/3600);
-    if(steps<7 && elapsed>=steps*510){audio.step(progress);steps++}
+    progress=Math.min(1,elapsed/(4200-night*600));
+    if(steps<7 && elapsed>=steps*(4200-night*600)/7){audio.step(progress);steps++}
     if(progress===1)enter('talking','Посетитель');
   }else if(state==='talking'){
     const count=Math.min(phrase.length,Math.floor(elapsed/48));
@@ -616,9 +797,7 @@ function frame(now){
     progress=Math.max(0,1-elapsed/2200);
     if(!fatal&&elapsed>=3000)enter('idle','Ожидание');
     if(fatal&&elapsed>=5400){
-      closePapers();$('main').classList.add('alarm');
-      audio.alarm();enter('alarm','Тревога');
-      gate.disabled=true;
+      startAlarm(false);
     }
   }else if(state==='alarm'){
     if(elapsed>=1900)finish('death');

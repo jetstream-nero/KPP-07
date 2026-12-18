@@ -14,7 +14,8 @@
 <strong><i></i>КПП-07</strong><span class="shift">Ночная смена</span>
 <span id="status" role="status">Ожидание</span>
 <time>00:00</time>
-<button id="sound" aria-label="Выключить звук"><canvas width="18" height="16"></canvas></button>
+<div id="tools"><button id="sound" aria-label="Выключить звук"><canvas width="18" height="16"></canvas></button>
+<button id="full" aria-label="На весь экран" title="На весь экран">⛶</button></div>
 </header>
 <section hidden aria-live="polite"><button id="ask" hidden>Уточнить цель</button><b>Посетитель</b><div id="speech"></div><div id="reply" hidden></div></section>
 <footer>
@@ -39,14 +40,15 @@
   <h2 id="heading">Инструкция смены КПП-07</h2>
   Дата смены · <span class="date"></span>
   <ol>
-    <li>Сверьте имя в пропуске со словами посетителя. При несовпадении откажите во входе.</li>
-    <li>Разрешены только «Сектор Б» и «Общий». «Сектор А» и «Закрытый» — отказ.</li>
-    <li>Пропуск должен действовать хотя бы до даты смены включительно.</li>
-    <li>Требуется печать «ОДОБРЕНО». Если стоит «АННУЛИРОВАНО» или печати нет, откажите.</li>
-    <li>Проверьте имя по ориентировкам слева от окна. Пропавших не впускайте даже с настоящим пропуском.</li>
-    <li>Включите УФ-лампу. В защитной полосе должен светиться код SEC-07. Пустая полоса означает подделку.</li>
+    <li>Сверьте имя с пропуском. Расхождение — отказ.</li>
+    <li>Только «Сектор Б» и «Общий». «Сектор А» и «Закрытый» запрещены.</li>
+    <li>Срок действия — до даты смены включительно или позже.</li>
+    <li>Нужна печать «ОДОБРЕНО». Нет печати или «АННУЛИРОВАНО» — отказ.</li>
+    <li>Сверьте имя с плакатом слева. Пропавших не впускайте.</li>
+    <li>Включите УФ. Без кода SEC-07 пропуск поддельный.</li>
+    <li id="special"></li>
   </ol>
-  <p>Немедленно закройте ставни, если посетитель путается в имени, скрывает цель визита, говорит о чужой коже или о том, что забыл, как дышать. Следите за нечеловеческими глазами и пропорциями тела.</p>
+  <p>Закройте ставни, если гость путает имя, скрывает цель, говорит о чужой коже или забывает дышать. Следите за глазами и пропорциями тела.</p>
   <form method="dialog"><button>Закрыть</button></form>
 </dialog>
 <dialog id="pass" aria-labelledby="title">
@@ -63,10 +65,13 @@
   <button type="button" class="lamp" aria-pressed="false">УФ-лампа</button>
   <form method="dialog"><button>Закрыть</button></form>
 </dialog>
+<button id="watch" hidden aria-label="Наблюдатель — направить УФ-лампу"><span></span><span></span></button>
 <dialog id="cover" aria-labelledby="headline">
   <div id="badge">18.12.2026 · 00:00 — 06:00</div>
   <h1 id="headline">КПП-07: <span>Ночная смена</span></h1>
   <div id="brief">Проверяйте пропуска до 06:00. Три отказа сотрудникам — увольнение. Одно существо за шлагбаумом — смерть.</div>
+<nav id="nights" aria-label="Выбор смены"><button>Ночь 1</button><button>Ночь 2</button><button>Ночь 3</button></nav>
+<div id="mission"></div><small id="save"></small>
   <button id="start">Заступить на смену</button>
 </dialog>
 </main>

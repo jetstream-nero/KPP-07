@@ -135,3 +135,64 @@ main.blackout #scene,main.alarm #scene{filter:none}
  #poster{height:25%;gap:.15em;font-size:8px}
  #uv{height:8%;bottom:2%;font-size:10px}
 }
+html,body{overflow:hidden;height:100%}
+#full{font:1.75em/1 sans-serif;padding:.2em}
+#full:hover{color:#ffc276}
+#nights{display:flex;gap:.8em;margin:1.3em 0 .85em}
+#nights button{padding:.65em 1.15em;border:1px solid #968779;background:#171715}
+#nights button[aria-pressed=true]{color:var(--accent);border-color:currentColor;background:#32271d;box-shadow:inset 0 -3px currentColor}
+#nights button:disabled:after{content:'';margin-left:.6em;width:.6em;height:.52em;background:#ddd;box-shadow:0 -.4em 0 -.13em #aaa}
+#mission{max-width:38em;color:#dec59f;line-height:1.4;text-wrap:balance}
+#save{color:#efa98c}
+#start{margin-top:1.25em}
+#watch{position:fixed;right:1%;top:13%;width:clamp(74px,10vw,190px);height:10vh;z-index:6;gap:19%;background:repeating-linear-gradient(#030406 0 16%,#151616 17% 21%);box-shadow:0 0 18px 6px #000b;border:3px solid #131310}
+#watch span{display:grid;place-items:center;background:#e6fff6;box-shadow:0 0 13px #d5fff2;width:20%;height:19%;border-radius:80% 10%;animation:stare 6s ease-in forwards}
+#watch span+span{border-radius:10% 80%}
+#watch span:before{content:'';width:30%;height:95%;background:#090809;border-radius:100%;translate:var(--x,-25%) var(--y,10%)}
+@keyframes stare{80%,100%{height:36%;background:#ffd8c1;box-shadow:0 0 18px #ff5f41}}
+#rules.haunt li:first-child,#pass.haunt #name{color:#85120f;text-shadow:1px 0 #f99}
+#rules li{margin:.32em 0}
+#rules{font-size:min(1.2vw + 3px,2.1dvh,18px);width:min(94vw,42em);line-height:1.25}
+@media(min-aspect-ratio:2/1){
+ body{font-size:2.55vh}
+ #poster{font-size:2vh}
+ #scene{width:100%;height:100%}
+ #cover{font-size:2.4vh}
+}
+@media(max-width:720px){
+ #rules{font-size:clamp(11px,3.35vw,15px);padding:1em}
+ header{gap:1vw;padding:0 2%}
+ #nights button{padding:.65em .7em}
+ #watch{top:11%}
+ #pass,#wanted{font-size:clamp(11px,3.5vw,15px);padding:1em}
+}
+@media(max-height:590px){
+ #cover{font-size:clamp(10px,2.8dvh,14px);padding:.7em}
+ h1{font-size:10vh}
+ #nights{margin:.7em 0}
+ #rules,#pass,#wanted{padding:.65em;font-size:clamp(10px,2.9dvh,14px);width:min(94vw,52em);line-height:1.15}
+ #pass{width:30em;max-width:95vw}
+ dl{gap:.65em}
+ #rules ol,#rules p,h2,#list,#strip{margin:.45em 0}
+ #list article{padding:.32em}
+ #list canvas{width:3.5em}
+ #rules li{margin:.15em 0}
+ #speech,#reply{line-height:1.13}
+}
+#tools{display:flex;align-items:center;gap:.45em}
+#cover #tools{position:absolute;right:3%;top:2.5%}
+#watch{max-height:70px}
+dialog:not(#cover){max-height:96dvh}
+@media(min-height:591px){
+ #wanted,#pass{font-size:min(1.22vw + 3px,2.4dvh,18px)}
+}
+@media(max-width:500px){
+ #rules{font-size:clamp(10px,min(3.35vw,1.9dvh),14px);width:96vw}
+ #wanted,#pass{font-size:min(3.45vw,2.25dvh)}
+ #nights{gap:.4em}
+ #nights button{padding:.55em .45em}
+}
+@media(max-height:410px){
+ #rules{font-size:min(2.85vh,11px);width:96vw;max-width:70em}
+ #cover #tools{font-size:9px}
+}
