@@ -85,9 +85,7 @@ function landscape(){
       for(let j=0;j<h;j++)box(start-j*.65,y+3+j*.43+Math.sin(j/h*Math.PI)*h*.13,1,1,'#101d22');
     }
   }
-  // Raised striped boom and signal box
-  line(536,259,506,75,'#0d1418',8);
-  for(let i=0;i<172;i+=16)line(537-i*.16,250-i,535-i*.16,235-i,i%32?'#9baba2':'#812e27',5);
+  // Signal box
   box(526,231,20,42,'#0c1317');box(526,231,12,39,'#54342a');box(526,231,2,39,'#af6440');
   box(529,215,12,16,'#080e10');box(532,219,6,6,'#ff4930');
   glow(535,222,21,21,'#ff331982');
@@ -169,14 +167,15 @@ function visitor(p,t){
   c.save();
   c.translate(400+Math.sin(p*22)*4,239+65*p+Math.sin(t*2)*1.5+Math.sin(p*44)*2);
   const s=.11+.89*p*p;
-  c.scale(s,s);c.globalAlpha=Math.min(1,p*2);
+  c.scale(s*person.width,s*person.height);c.globalAlpha=Math.min(1,p*2);
   const body=new Path2D('M-122 132 L-108 4 Q-105 -27 -80 -35 L-39 -52 L-23 -72 L-24 -95 L22 -95 L27 -69 L44 -54 L89 -32 Q107 -25 110 9 L125 132Z');
   c.fillStyle='#04080b';c.strokeStyle='#627475';c.lineWidth=2;c.stroke(body);c.fill(body);
   poly('#151f24',-104,4,-94,-24,-45,-49,-20,-22,-55,-38,-84,-21);
   poly('#10191e',47,-48,85,-31,101,-14,62,-34,29,-18);
   c.beginPath();c.ellipse(0,-115,43,60,-.04,0,7);c.fillStyle='#020507';c.stroke();c.fill();
-  for(let d of [-1,1]){
-    glow(d*17,-112,17,11,'#ede6b861');box(d*17-4,-114,9,3,'#fff6ca');box(d*17-2,-115,5,5,'#fffde4');
+  for(const d of person.third?[-1,0,1]:[-1,1]){
+    c.save();if(!d)c.translate(0,-29);
+    glow(d*17,-112,17,11,'#ede6b861');box(d*17-person.eyeWidth/2,-114,person.eyeWidth,3,person.eye);box(d*17-2,-115,5,5,person.eye);c.restore();
   }
   c.restore();
 }
@@ -184,7 +183,14 @@ function render(t){
   c.drawImage(outside,0,0);
   glow(286,109,78,87,Math.sin(t*2.7)>.94 && Math.sin(t*41)>0?'#281a1266':'#ffb64552');
   for(let i=0;i<5;i++)glow(400+Math.sin(t*.12+i)*210,220+i*11,210,22,'#b3deda16');
-  if(state==='coming'||state==='talking'||state==='closing'&&progress>0)visitor(progress,t);
+  const angle=boom*1.41;
+  for(const outline of [true,false])for(let i=0;i<180;i++){
+    const x=526-i*Math.cos(angle),y=241-i*Math.sin(angle);
+    if(outline)box(x-1,y-1,8,8,'#101819');
+    else box(x,y,6,6,Math.floor(i/16)%2?'#b8bdb0':'#92372b');
+  }
+  if(boom>.8)box(532,219,6,6,'#76ffab');
+  if(progress>0)visitor(progress,t);
   for(const [x,y,v] of drops){
     const Y=(y+t*v)%300+42;
     line(94+x-Y*.07,Y,93+x-Y*.07,Y+v/34,'#c7e9ef36');
@@ -259,29 +265,97 @@ function speaker(){
 }
 speaker();
 sound.onclick=()=>{muted=!muted;audio.mute(muted);speaker()};
-const phrases=[
-  'Доброй ночи. Я Виктор, сменщик. Пришёл за ключами от третьего корпуса.',
-  'Здравствуйте. Меня зовут Вера. Я ищу сына. Он прошёл здесь час назад.',
-  'Вечер добрый. Я Илья, водитель. Мне нужно забрать груз со старого склада.',
-  'Здравствуй. Я Анна. Открой, пожалуйста. Мне нужно спрятаться до рассвета.'
+const shiftDate='2026-12-18';
+const formatDate=date=>date.split('-').reverse().join('.');
+document.querySelectorAll('.date').forEach(el=>el.textContent=formatDate(shiftDate));
+const profiles=[
+  ['Виктор','Охранник','Пришёл сменить напарника.',1.08,1.05],
+  ['Вера','Врач','Иду в медпункт на дежурство.',.9,.98],
+  ['Илья','Водитель','Забираю груз со склада.',1.16,.94],
+  ['Анна','Инженер','Проверю датчики в цехе.',.87,1.04],
+  ['Павел','Электрик','Меня вызвали чинить щиток.',1.02,1.1],
+  ['Нина','Курьер','Везу документы начальнику смены.',.83,.93],
+  ['Лев','Слесарь','Мне нужно заменить клапан.',1.18,1.07],
+  ['Олег','Повар','Иду готовить завтрак для смены.',1.13,.91],
+  ['Лидия','Лаборант','Мне поручили забрать пробы воды.',.96,1.03],
+  ['Борис','Диспетчер','Принимаю смену на станции.',.94,1.09],
+  ['Зоя','Кладовщик','Иду на склад принять поставку.',1.03,.96],
+  ['Юрий','Механик','Нужно запустить резервный насос.',1,.99]
 ];
+const pick=a=>a[int(a.length)];
+const draw=a=>a.splice(int(a.length),1)[0];
+let queue=[],person,boom=0;
+function generate(){
+  if(!queue.length){
+    const people=profiles.slice();
+    const faults=['name','expiry','sector','stamp','speech','eyes',null,null,null,null,null,null];
+    while(people.length)queue.push([draw(people),draw(faults)]);
+  }
+  const [[name,job,purpose,width,height],fault]=queue.pop();
+  const spoken=fault==='name'?pick(profiles.filter(p=>p[0]!==name))[0]:name;
+  const message=fault==='speech'?pick(['Зачем иду? Не скажу.','На мне чужая кожа. '+purpose,'Я… не помню, как дышать. '+purpose]):purpose;
+  const greeting=pick(['Доброй ночи. Я ','Здравствуйте. Меня зовут ','Вечер добрый. Я ']);
+  return {name,job,width,height,spoken,phrase:greeting+spoken+'. '+message,
+    sector:pick(fault==='sector'?['Сектор А','Закрытый']:['Сектор Б','Общий']),
+    expiry:pick(fault==='expiry'?['2026-12-17','2025-12-29']:[shiftDate,'2026-12-31','2027-01-03']),
+    stamp:fault==='stamp'?pick(['АННУЛИРОВАНО','']):'ОДОБРЕНО',
+    strange:fault==='speech',third:fault==='eyes',
+    eye:pick(['#fff4c9','#cbecff','#d9ffc9']),eyeWidth:7+int(5)};
+}
+function violation(p){
+  if(p.name!==p.spoken)return 'Имя не совпадает';
+  if(p.expiry<shiftDate)return 'Пропуск просрочен';
+  if(!['Сектор Б','Общий'].includes(p.sector))return 'Запрещённый сектор';
+  if(p.stamp!=='ОДОБРЕНО')return p.stamp?'Пропуск аннулирован':'Нет печати';
+  if(p.strange)return 'Подозрительная речь';
+  if(p.third)return 'Третий глаз';
+  return '';
+}
+const allow=$('#allow'),card=$('#card'),result=$('output');
+icon(allow,'#a4f6bd',Array.from({length:15},(_,i)=>[i+1,i<5?8+i:18-i,3,3]));
+$('#book').onclick=()=>$('#rules').showModal();
+card.onclick=()=>{
+  for(const field of ['name','job','sector','expiry','stamp']){
+    $('#'+field).textContent=field==='expiry'?formatDate(person.expiry):person[field];
+  }
+  $('#stamp').classList.toggle('void',person.stamp!=='ОДОБРЕНО');
+  $('#pass').showModal();
+};
+const log=[];
+function decide(admit){
+  const reason=violation(person),correct=admit===!reason;
+  log.push({name:person.name,admit,correct,reason});
+  result.classList.toggle('error',!correct);
+  result.textContent=(correct?'Верно':'Ошибка')+' · '+(reason||'Обычный посетитель');
+  result.hidden=false;
+  setTimeout(()=>result.hidden=true,1000);
+}
+allow.onclick=()=>{
+  if(state!=='checking')return;
+  decide(true);
+  enter('leaving','Проход');
+};
 let state='idle',since=0,progress=0,shutter=0,phrase='',typed=0,steps=0;
 function enter(next,label){
   state=next;since=performance.now();
   $('#status').textContent=label;
   call.disabled=state!=='idle';
-  gate.disabled=['closing','opening','locked'].includes(state);
+  gate.disabled=['leaving','closing','opening','locked'].includes(state);
   gate.querySelector('span').textContent=['locked','closed','opening'].includes(state)?'Открыть ставни':'Закрыть ставни';
-  dialog.hidden=state!=='talking';
+  dialog.hidden=!['talking','checking'].includes(state);
+  card.hidden=allow.hidden=state!=='checking';
+  call.hidden=state==='checking'||state==='leaving';
+  if(state==='leaving'){allow.hidden=false;allow.disabled=true}
+  else allow.disabled=false;
 }
 call.onclick=()=>{
   steps=typed=0;
-  const choices=phrases.filter(v=>v!==phrase);
-  phrase=choices[int(choices.length)];
+  person=generate();phrase=person.phrase;
   $('#speech').textContent='';
   enter('coming','Шаги');
 };
 gate.onclick=()=>{
+  if(['coming','talking','checking'].includes(state))decide(false);
   audio.slide();
   if(state==='closed')enter('opening','Открытие');
   else enter('closing','Закрытие');
@@ -299,6 +373,11 @@ function frame(now){
       typed=count;$('#speech').textContent=phrase.slice(0,count);
       if(phrase[count-1]!==' ')audio.key();
     }
+    if(typed===phrase.length)enter('checking','Проверка');
+  }else if(state==='leaving'){
+    boom=Math.min(1,elapsed/800,Math.max(0,(3000-elapsed)/800));
+    progress=Math.max(0,1-elapsed/2200);
+    if(elapsed>=3000)enter('idle','Ожидание');
   }else if(state==='closing'){
     shutter=Math.min(1,elapsed/830)**1.5;
     if(shutter===1){progress=0;audio.clang();enter('locked','Закрыто')}

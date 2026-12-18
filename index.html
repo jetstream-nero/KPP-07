@@ -19,8 +19,37 @@
 <section hidden aria-live="polite"><b>Посетитель</b><div id="speech"></div></section>
 <footer>
 <button id="call"><canvas width="20" height="18"></canvas>Позвать следующего</button>
+<button hidden id="allow" aria-label="Пропустить (выдать пропуск)"><canvas width="20" height="18"></canvas>Пропустить</button>
 <button id="gate"><canvas width="20" height="18"></canvas><span>Закрыть ставни</span></button>
 </footer>
+<button id="book" aria-label="Инструкция смены КПП-07"><span>Правила</span></button>
+<button hidden id="card" aria-label="Проверить пропуск">Пропуск</button>
+<output hidden></output>
+<dialog id="rules" aria-labelledby="heading">
+  <small>ДЛЯ СЛУЖЕБНОГО ПОЛЬЗОВАНИЯ</small>
+  <h2 id="heading">Инструкция смены КПП-07</h2>
+  Дата смены · <span class="date"></span>
+  <ol>
+    <li>Сверьте имя в пропуске со словами посетителя. При несовпадении откажите во входе.</li>
+    <li>Разрешены только «Сектор Б» и «Общий». «Сектор А» и «Закрытый» — отказ.</li>
+    <li>Пропуск должен действовать хотя бы до даты смены включительно.</li>
+    <li>Требуется печать «ОДОБРЕНО». Если стоит «АННУЛИРОВАНО» или печати нет, откажите.</li>
+  </ol>
+  <p>Немедленно закройте ставни, если посетитель путается в имени, скрывает цель визита, говорит о чужой коже или о том, что забыл, как дышать. Следите за нечеловеческими глазами и пропорциями тела.</p>
+  <form method="dialog"><button>Закрыть</button></form>
+</dialog>
+<dialog id="pass" aria-labelledby="title">
+  <small>КПП-07 · СМЕНА <span class="date"></span></small>
+  <h2 id="title">Временный пропуск</h2>
+  <dl>
+    <dt>Имя</dt><dd id="name"></dd>
+    <dt>Должность</dt><dd id="job"></dd>
+    <dt>Сектор доступа</dt><dd id="sector"></dd>
+    <dt>Действует до</dt><dd id="expiry"></dd>
+    <dt>Печать</dt><dd id="stamp"></dd>
+  </dl>
+  <form method="dialog"><button>Закрыть</button></form>
+</dialog>
 </main>
 </body>
 </html>

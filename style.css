@@ -1,6 +1,6 @@
 *{box-sizing:border-box}
 body{margin:0;background:#010405;color:#e5dfce;font: bold clamp(12px,1.22vw,22px) 'Courier New',monospace}
-main{position:relative;height:100dvh;overflow:hidden}
+main{position:relative;height:100dvh;overflow:clip}
 canvas{image-rendering:pixelated}
 #scene,main:after{position:absolute;width:100%;height:100%;inset:0}
 main:after{content:"";pointer-events:none;background:radial-gradient(ellipse,#0000 45%,#02010338 78%,#000b),repeating-linear-gradient(#0000 0 2px,#0001 2px 3px)}
@@ -37,3 +37,38 @@ footer{gap:5%}
 header{font-size:clamp(10px,2.7vw,16px)}
 }
 @media(max-height:480px){section{font-size:11px;padding:.4em 1em}footer button{font-size:11px}}
+[hidden]{display:none!important}
+#book,#card,output{position:absolute;z-index:2}
+#book{right:5.5%;bottom:0;width:15%;height:20%;transform:rotate(-9deg);transition:background .18s}
+#book span{color:#f9dda6;background:#493122;padding:.35em .65em;letter-spacing:.08em;text-transform:uppercase;font-size:.85em}
+#book:hover,#book:focus-visible{background:#ffdf8a30;box-shadow:0 0 16px #ffdb8144}
+#card{left:50%;bottom:18%;transform:translateX(-50%) rotate(-3deg);height:10%;width:clamp(115px,16vh,19vw);background:linear-gradient(#31504f 20%,#e0d5b6 20% 80%,#b5ac92 80%);border:3px solid #e0d5b6;color:#242b28;box-shadow:0 4px 8px #000a;text-transform:uppercase;letter-spacing:.09em;font-size:clamp(11px,2vh,20px);animation:slide .32s ease-out}
+@keyframes slide{from{translate:0 -4vh;opacity:0}}
+#card:hover{filter:brightness(1.2);outline:2px solid #ffdc8a}
+section{bottom:29%}
+#allow{background:linear-gradient(#344e40,#132820);color:#aff0c4;border-color:#619075;--lit:#87eba6}
+output{top:14%;left:50%;transform:translateX(-50%);background:#081212f5;color:#aff0c4;padding:.8em 1em;border:1px solid;text-align:center;width:max-content;max-width:95%}
+output.error{color:#ff997e}
+dialog{font: bold clamp(14px,1.22vw,18px)/1.4 'Courier New',monospace;width:min(92vw,34em);max-height:90dvh;color:#332b20;background:repeating-linear-gradient(#0000 0 3px,#58340006 3px 4px),linear-gradient(110deg,#c6b693,#f1e7c9 33%,#d1c09f);padding:1.55em;border:7px solid #6f5030;box-shadow:0 10px 60px #000;animation:open .18s ease-out}
+@keyframes open{from{transform:translateY(12vh) scale(.6)}}
+dialog::backdrop{background:#010609b8}
+dialog small{letter-spacing:.1em;color:#67432a}
+h2{border-bottom:3px double;margin:.3em 0 .6em;padding-bottom:.25em;font-size:1.36em}
+ol{padding-left:1.6em}
+li{margin:.5em 0}
+dialog p{color:#862c1c;border-left:3px solid;padding-left:.8em}
+form button{margin-left:auto;background:#292923;color:#f1dfbf;padding:.5em 1em}
+form button:hover{background:#614a35}
+#pass{width:min(92vw,27em);border-color:#34514d;border-top-width:1.4em}
+dl{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:1em .3em}
+dt{font-weight:normal}
+dd{margin:0;text-align:right}
+#stamp{justify-self:end;transform:rotate(-6deg);border:3px double;padding:.3em;color:#305d54}
+#stamp.void{color:#952e22}
+#stamp:empty{border:1px dashed #81745e;width:7em;height:2em}
+@media(max-aspect-ratio:6/5){
+ #book{bottom:18%;right:3%;height:8%;width:23%;background:#c2ab80;border:4px solid #664832;transform:rotate(-4deg)}
+ #book:hover{background:#ead2a2}
+ #card{width:33vw}
+}
+@media(max-height:500px){#card{font-size:10px;height:11%;bottom:17%}#book span{font-size:10px}}
