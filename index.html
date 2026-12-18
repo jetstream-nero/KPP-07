@@ -18,17 +18,21 @@
 <div id="tools"><button id="sound" aria-label="Выключить звук"><canvas width="18" height="16"></canvas></button>
 <button id="full" aria-label="На весь экран" title="На весь экран">⛶</button></div>
 </header>
-<section hidden aria-live="polite"><button id="ask" hidden>Уточнить цель</button><b>Посетитель</b><div id="speech"></div><div id="reply" hidden></div></section>
-<footer>
-<button id="call"><canvas width="20" height="18"></canvas>Позвать следующего</button>
-<button hidden id="allow" aria-label="Пропустить (выдать пропуск)"><canvas width="20" height="18"></canvas>Пропустить</button>
-<button id="gate"><canvas width="20" height="18"></canvas><span>Закрыть ставни</span></button>
-</footer>
-<button id="charge">Подзарядка щитка</button>
-<button id="phone"><span>☎</span> Телефон</button>
-<div hidden id="siege"><label>Прочность ставен <progress max="5000" value="5000"></progress></label><button id="shock">РАЗРЯД · −15%</button></div>
+<section hidden aria-live="polite"><b>Посетитель</b><div id="speech"></div><div id="reply" hidden></div></section>
+<div id="intercom">
+  <canvas width="170" height="128"></canvas>
+  <button id="call" aria-label="Позвать следующего"></button>
+  <button id="ask" aria-label="Уточнить цель" disabled></button>
+</div>
+<button class="prop" id="allow" aria-label="Пропустить" disabled><canvas width="100" height="74"></canvas></button>
+<button class="prop" id="gate" aria-label="Закрыть ставни"><canvas width="80" height="136"></canvas></button>
+<button class="prop" id="shock" aria-label="Разряд" disabled><canvas width="80" height="110"></canvas></button>
+<button class="prop" id="charge" aria-label="Подзарядка щитка"><canvas width="90" height="125"></canvas></button>
+<button class="prop" id="phone" aria-label="Телефон"><canvas width="148" height="115"></canvas></button>
+<div hidden id="siege"><label>Прочность ставен <progress max="5000" value="5000"></progress></label>Нажмите красный тумблер справа</div>
+<div id="hint" role="tooltip" hidden></div>
 <dialog id="orders"><small>ПОЛЕВОЙ ТЕЛЕФОН · КПП-07</small><h2>Журнал связи</h2>Сверьте код со словом в планшете. Приказы без кода ложные. Настоящие действуют до конца ночи.<div id="messages"></div><form method="dialog"><button>Закрыть</button></form></dialog>
-<button id="uv" class="lamp" aria-pressed="false">УФ-лампа</button>
+<button id="uv" class="prop lamp" aria-label="УФ-лампа" aria-pressed="false"><canvas width="140" height="150"></canvas></button>
 <button id="poster" aria-label="Ориентировки на смену"><strong>РОЗЫСК</strong><canvas width="42" height="23"></canvas>Ориентировки<br>на смену</button>
 <dialog id="wanted" aria-labelledby="wantedTitle">
   <small>АРХИВ КПП-07 · <span class="date"></span></small>
