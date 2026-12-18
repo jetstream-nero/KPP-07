@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>КПП-07 · Ночная смена</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="game.js"></script>
+</head>
+<body>
+<main>
+<canvas id="scene" width="800" height="450" aria-label="Ночной лес и мокрая дорога за окном КПП"></canvas>
+<header>
+<strong><i></i>КПП-07</strong><span class="shift">Ночная смена</span>
+<span id="status" role="status">Ожидание</span>
+<time>02:17</time>
+<button id="sound" aria-label="Выключить звук"><canvas width="18" height="16"></canvas></button>
+</header>
+<section hidden aria-live="polite"><b>Посетитель</b><div id="speech"></div></section>
+<footer>
+<button id="call"><canvas width="20" height="18"></canvas>Позвать следующего</button>
+<button id="gate"><canvas width="20" height="18"></canvas><span>Закрыть ставни</span></button>
+</footer>
+</main>
+</body>
+</html>
