@@ -193,111 +193,125 @@ function render(t){
     else box(x,y,6,6,Math.floor(i/16)%2?'#b8bdb0':'#92372b');
   }
   if(boom>.8)box(532,219,6,6,'#76ffab');
+  if(phantom>t*1000){
+    poly('#060b0e',294,251,301,191,312,181,328,193,338,251);
+    box(308,158,14,32,'#060b0e');box(310,169,3,2,'#e6f4ce');box(317,169,3,2,'#e6f4ce');
+  }
   if(progress>0)visitor(progress,t);
-  for(const [x,y,v] of drops){
+  if(!silence)for(const [x,y,v] of drops){
     const Y=(y+t*v)%300+42;
     line(94+x-Y*.07,Y,93+x-Y*.07,Y+v/34,'#c7e9ef36');
   }
   const bottom=Math.round(67+shutter*266);
   if(shutter){
+    c.save();if(breach)c.translate(int(7)-3,int(7)-3);
     for(let y=bottom-18;y>30;y-=18){
       box(100,y,600,18,gradient(y,18,'#59605f','#303537','#242626','#101315'));
       box(100,y+2,600,1,'#686a63');
       for(const x of [131,669])bolt(x,y+8);
     }
-    box(100,bottom-7,600,9,'#0e1011');
+    box(100,bottom-7,600,9,'#0e1011');c.restore();
   }
-  if(near||recoil)atGlass(t*1000);
+  if((near||recoil)&&!shutter)atGlass(t*1000);
   c.drawImage(booth,0,0);
   for(let i=0;i<28;i++)glow(119+Math.sin(i*.22+t*2)*4,331-i*1.6,6+i*.24,4,'#dfd0b412');
   c.globalAlpha=.55;c.drawImage(grain,-int(70),-int(50),875,510);c.globalAlpha=1;
 }
-// Web Audio. All transient sounds share the same short noise buffer.
+// Uploaded clips play directly, including on file://. Short mechanical cues
+// use in-memory PCM so AudioContext is only necessary for failed MP3s.
 const audio=(()=>{
-  let ctx,master,noise,bass;
-  function start(){
-    if(ctx){if(ctx.state==='suspended')ctx.resume();return}
-    if(!window.AudioContext)return;
-    ctx=new AudioContext();
-    master=ctx.createGain();master.connect(ctx.destination);
-    bass=ctx.createGain();bass.gain.value=0;bass.connect(master);
-    for(const frequency of [36,41,73]){
-      const oscillator=ctx.createOscillator();
-      oscillator.frequency.value=frequency;oscillator.connect(bass);oscillator.start();
-    }
-    noise=ctx.createBuffer(1,ctx.sampleRate*5,ctx.sampleRate);
-    const data=noise.getChannelData(0);
-    for(let i=0;i<data.length;i++)data[i]=rand(2)-1;
-    play(380,.14,0,true);play(53,.025,0);play(54,.018,0);
+  const bank={},failed=new Set();
+  let active=false,off=false,quiet=false,ctx,bus,drone;
+  function add(id,url,volume,loop=false){
+    const a=bank[id]=new Audio(url);
+    a.preload='auto';a.loop=loop;a.volume=volume;
+    a.onerror=()=>failed.add(id);
   }
-  function play(freq,volume,duration,hiss=false,delay=0){
-    if(!ctx)return;
-    const time=ctx.currentTime+delay,g=ctx.createGain();
+  add('ambience','sounds/ambience.mp3',.38,true);
+  add('scream','sounds/scream.mp3',1);
+  add('knock','sounds/knock.mp3',.95);
+  add('whisper','sounds/whisper.mp3',.8);
+  function pcm(id,duration,volume,sample,loop=false){
+    const rate=22050,n=Math.round(rate*duration),data=new ArrayBuffer(44+n*2);
+    const v=new DataView(data);
+    function word(i,x){v.setUint16(i,x,true)}
+    function num(i,x){v.setUint32(i,x,true)}
+    function tag(i,s){for(const ch of s)v.setUint8(i++,ch.charCodeAt(0))}
+    tag(0,'RIFF');num(4,data.byteLength-8);tag(8,'WAVEfmt ');num(16,16);
+    word(20,1);word(22,1);num(24,rate);num(28,rate*2);word(32,2);word(34,16);
+    tag(36,'data');num(40,n*2);
+    for(let i=0;i<n;i++)v.setInt16(44+i*2,26000*sample(i/rate,i/n),true);
+    add(id,URL.createObjectURL(new Blob([data],{type:'audio/wav'})),volume,loop);
+  }
+  const tone=(f,t)=>Math.sin(2*Math.PI*f*t),noise=()=>Math.random()*2-1;
+  for(const [id,f,d,level,hiss] of [
+    ['step',73,.24,.21,.17],['paper',380,.25,.13,.98],['key',1420,.035,.075,.65],
+    ['click',970,.06,.12,.4],['tick',1070,.06,.09,.21],['slide',106,.79,.19,.56],
+    ['clang',141,.63,.36,.34],['shock',79,.43,.58,.72],['roof',119,.23,.11,.14]
+  ])pcm(id,d,level,(t,p)=>((1-hiss)*tone(f,t)+hiss*noise())*Math.exp(-5*p));
+  pcm('ring',1.45,.65,t=>t% .58<.34&&t<1.1?(tone(840,t)+tone(1060,t))*.45:0,true);
+  pcm('motor',1,.32,t=>.5*tone(64,t)+.3*tone(122,t)+.18*noise(),true);
+  pcm('breath',2,.065,(t,p)=>noise()*Math.sin(Math.PI*p)**2);
+  function fallback(id){
+    if(!window.AudioContext||!active||!['ambience','scream','knock','whisper'].includes(id))return;
+    if(!ctx){ctx=new AudioContext();bus=ctx.createGain();bus.connect(ctx.destination)}
+    ctx.resume();sync();
+    if(id==='ambience'&&drone)return;
+    const gain=ctx.createGain(),t=ctx.currentTime;
+    gain.connect(bus);
     let src;
-    if(hiss){
-      src=ctx.createBufferSource();src.buffer=noise;src.loop=true;
-      const f=ctx.createBiquadFilter();f.frequency.value=freq;
-      src.connect(f);f.connect(g);
+    if(id==='whisper'||id==='scream'){
+      src=ctx.createBufferSource();
+      src.buffer=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate);
+      const samples=src.buffer.getChannelData(0);
+      for(let i=0;i<samples.length;i++)samples[i]=noise()*Math.sin(i/3100);
     }else{
-      src=ctx.createOscillator();src.frequency.value=freq;src.connect(g);
+      src=ctx.createOscillator();src.frequency.value=id==='knock'?97:49;
     }
-    g.connect(master);
-    g.gain.setValueAtTime(0,time);
-    g.gain.linearRampToValueAtTime(volume,time+(duration ? .004 : .6));
-    src.start(time);
-    if(duration){
-      g.gain.exponentialRampToValueAtTime(.0001,time+duration);src.stop(time+duration);
-    }
+    src.connect(gain);src.start();
+    if(id==='ambience'){drone=src;gain.gain.value=.045;return}
+    const duration=id==='knock' ? .35 : 2;
+    gain.gain.setValueAtTime(id==='whisper' ? .08 : .36,t);
+    gain.gain.exponentialRampToValueAtTime(.0001,t+duration);src.stop(t+duration);
   }
-  return {start,mute:on=>{if(ctx)master.gain.setTargetAtTime(on?0:1,ctx.currentTime,.02)},
-    click:()=>{play(1050,.085,.045);play(2600,.17,.07,true)},
-    paper:()=>{for(let i=0;i<5;i++)play(1200+rand(2300),.074,.17,true,i*.038)},
-    tick:n=>{play(n%2?1240:950,.045,.054);play(2600,.08,.04,true)},
-    whisper:()=>{
-      if(!ctx)return;
-      play(3600,.08,1.5,true);
-      // Voiceless syllables through two shifting vocal resonances.
-      for(const [hz,level] of [[550,.105],[1610,.055]]){
-        const src=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain();
-        src.buffer=noise;filter.type='bandpass';filter.Q.value=5;
-        src.connect(filter);filter.connect(gain);gain.connect(master);
-        gain.gain.value=0;
-        for(const offset of [.17,.39,.66,.89,1.21,1.99,2.25,2.54,2.89,3.3]){
-          const at=ctx.currentTime+offset;
-          filter.frequency.linearRampToValueAtTime(hz*(.65+rand(.9)),at);
-          gain.gain.setValueAtTime(0,at);
-          gain.gain.linearRampToValueAtTime(level,at+.06);
-          gain.gain.linearRampToValueAtTime(0,at+.21);
-        }
-        src.start();src.stop(ctx.currentTime+3.7);
-      }
-    },
-    step:p=>{play(420,.18+p*.45,.32,true);play(78,.04+p*.08,.22)},
-    key:()=>play(1800,.065,.044,true),
-    slide:()=>play(730,.25,.96,true),
-    attack:()=>{
-      play(61,.32,.6);play(260,.6,.48,true);
-      play(2400,.1,1.65,true);play(1132,.035,1.35);play(1141,.03,1.25);
-    },
-    weight:on=>{if(ctx)bass.gain.setTargetAtTime(on ? .042 : 0,ctx.currentTime,on?1.5:.08)},
-    breathe:()=>{
-      if(!ctx)return;
-      const src=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain();
-      src.buffer=noise;filter.type='bandpass';filter.frequency.value=950;
-      const t=ctx.currentTime;
-      gain.gain.setValueCurveAtTime([0,.045,.12,.02,0,.025,.085,.05,.01,0],t,3.2);
-      filter.frequency.linearRampToValueAtTime(420,t+3.2);
-      src.connect(filter);filter.connect(gain);gain.connect(master);src.start();src.stop(t+3.2);
-    },
-    roof:()=>{for(const dt of [0,.28,.74]){play(155,.046,.2,false,dt);play(700,.08,.14,true,dt)}},
-    knock:()=>{play(55,.27,.87);play(242,.15,.25);play(3100,.31,.16,true)},
-    alarm:()=>{
-      for(let i=0;i<10;i++)play(10500,.12,.16,true,.48+i*.081);
-      play(14000,.13,.8,true,.51);play(39,.25,2.7);play(44,.2,2.4);play(87,.1,2.2);play(600,.25,2,true)},
-    clang:()=>{play(1300,.47,.31,true);[87,176,327,607].forEach((f,i)=>play(f,.16/(i+1),.68))}
+  function sync(){
+    const mute=off||quiet||!active;
+    for(const a of Object.values(bank))a.muted=mute;
+    if(bus)bus.gain.value=mute?0:1;
+  }
+  function play(id){
+    if(!active)return;
+    const a=bank[id];
+    if(failed.has(id))return fallback(id);
+    a.currentTime=0;
+    a.play().catch(e=>{if(e.name!=='AbortError')fallback(id)});
+  }
+  function stop(id){bank[id].pause()}
+  function silence(on){if(quiet!==on){quiet=on;sync()}}
+  function end(){
+    active=false;
+    for(const a of Object.values(bank))a.pause();
+    if(drone){drone.stop();drone=null}
+    quiet=false;sync();
+  }
+  function start(){
+    active=true;sync();
+    for(const [id,a] of Object.entries(bank)){
+      if(id==='ambience'||failed.has(id))continue;
+      a.muted=true;
+      a.play().catch(()=>{});a.pause();
+    }
+    sync();play('ambience');
+  }
+  return {start,end,silence,stop,play,mute:on=>{off=on;sync()},
+    weight:on=>bank.ambience.volume=on ? .58 : .38,
+    step:()=>play('step'),paper:()=>play('paper'),key:()=>play('key'),
+    click:()=>play('click'),tick:()=>play('tick'),slide:()=>play('slide'),
+    roof:()=>play('roof'),breathe:()=>play('breath'),whisper:()=>play('whisper'),
+    knock:()=>play('knock'),attack:()=>play('knock'),clang:()=>play('clang'),
+    alarm:()=>{silence(false);stop('ambience');play('scream')}
   };
 })();
-document.addEventListener('click',audio.start,true);
 const call=$('#call'),gate=$('#gate'),sound=$('#sound'),dialog=$('section');
 function icon(button,color,rects){
   const g=button.querySelector('canvas').getContext('2d');
@@ -391,7 +405,7 @@ function prepareShift(){
   lastTick=0;
   const types=[[],['blackout','radio'],['radio','blackout','blackout'],
     ['blackout','radio','blackout','blackout','radio','blackout']][night];
-  schedule=types.map((type,i)=>({type,at:26000+i*245000/types.length+int(15000)}));
+  schedule=types.map((type,i)=>({type,at:14000+i*174000/types.length+int(9000)}));
 }
 function endEvent(){
   main.classList.remove('blackout');
@@ -400,14 +414,14 @@ function endEvent(){
 }
 function nightEvents(now){
   const elapsed=now-startTime,second=Math.floor(elapsed/1000);
-  if(second>=270&&second<300&&second!==lastTick){
+  if(second>=180&&second<210&&second!==lastTick){
     lastTick=second;audio.tick(second);
   }
   if(state==='radio'||state==='blackout'){
     if(now-since>=4000){endEvent();enter('idle','Ожидание')}
     return;
   }
-  if(deadline||state!=='idle'||!schedule.length||elapsed<schedule[0].at||elapsed>295000||
+  if(charging||ringEnd||deadline||state!=='idle'||!schedule.length||elapsed<schedule[0].at||elapsed>205000||
      now<warningUntil||document.querySelector('dialog[open]'))return;
   const {type}=schedule.shift();
   enter(type,'Помехи');
@@ -480,7 +494,141 @@ card.onclick=()=>{
   $('#pass').showModal();
 };
 const cover=$('#cover'),ask=$('#ask'),reply=$('#reply');
-const hour=50000;
+const hour=35000;
+const battery=$('#battery'),charge=$('#charge'),phone=$('#phone'),siege=$('#siege');
+let energy=100,charging=false,lastPower=0,breach=0,nextHit=0,flash=0,deathReason='';
+let ringAt=0,ringEnd=0,code='',instructions=[],callTypes=[],restrictions=[];
+let silence=false,glassAt=0,falseAt=0,phantom=0,lure=false;
+function setQuiet(value){
+  silence=!!value;audio.silence(silence);main.classList.toggle('silent',silence);
+}
+function stopCharge(){
+  if(!charging)return;
+  charging=false;main.classList.remove('charging');audio.stop('motor');
+}
+function beginCharge(){
+  if(charging||fatal||['intro','end','alarm','blackout'].includes(state))return;
+  charging=true;main.classList.add('charging');audio.play('motor');
+}
+charge.onpointerdown=e=>{
+  if(e.button!==0)return;
+  charge.setPointerCapture(e.pointerId);beginCharge();
+};
+charge.onpointerup=charge.onpointercancel=charge.onlostpointercapture=stopCharge;
+charge.onkeydown=e=>{if(['Space','Enter'].includes(e.code))beginCharge()};
+charge.onkeyup=charge.onblur=stopCharge;
+window.addEventListener('blur',stopCharge);
+function hangup(){
+  ringEnd=0;phone.classList.remove('ringing');audio.stop('ring');
+  phone.innerHTML='<span>☎</span> Телефон';main.append(phone);
+}
+function startEquipment(){
+  energy=100;lastPower=performance.now();deathReason='';
+  code=pick(['Иней','Янтарь','Кедр','Маяк','Полынь']);
+  $('#word').textContent='Код штаба «'+code+'». Без него приказ ложный. Ответьте за 7 с, иначе придёт Наблюдатель.';
+  instructions=[];restrictions=[];callTypes=[true,false];
+  ringAt=lastPower+40000+int(20001);
+  falseAt=lastPower+13000+int(13000);
+  glassAt=flash=phantom=breach=0;lure=false;
+  $('#messages').textContent='Вызовов ещё не было.';
+  audio.start();
+}
+function stopEquipment(){
+  main.classList.remove('glass');stopCharge();hangup();setQuiet(false);siege.hidden=true;breach=0;
+  main.classList.remove('outage');
+  for(const el of [charge,phone,$('#book'),$('#poster'),...lamps])el.disabled=false;
+}
+const orders=[
+  ['Временно закрыт «Общий». Отказывайте всем с таким сектором.',p=>p.sector==='Общий'],
+  ['Не принимайте пропуска, истекающие сегодня.',p=>p.expiry===shiftDate],
+  ['Въезд водителей запрещён.',p=>p.job==='Водитель'],
+  ['Курьеров не впускать.',p=>p.job==='Курьер'],
+  ['Доступ для охраны приостановлен.',p=>p.job==='Охранник']
+];
+const traps=['Откройте проход в «Сектор А».','Принимайте пропуска без печати.','УФ-проверка отменена.','Пропавших сотрудников впускать без проверки.'];
+phone.onclick=()=>{
+  stopCharge();
+  if(ringEnd){
+    hangup();audio.whisper();
+    if(!callTypes.length)callTypes=[true,false];
+    const valid=draw(callTypes);
+    let text=pick(traps);
+    if(valid){
+      const order=pick(orders.filter(o=>!restrictions.includes(o)));
+      restrictions.push(order);text='«'+code+'». '+order[0];
+    }
+    instructions.unshift($('time').textContent+' · '+text);
+    $('#messages').textContent=instructions.join('\n\n');
+  }
+  closePapers();$('#orders').showModal();
+};
+function calls(now){
+  if(ringEnd&&now>=ringEnd){hangup();lure=true}
+  if(!ringEnd&&now>=ringAt&&!breach&&!deadline&&!silence&&!['blackout','radio','closing','locked'].includes(state)){
+    ringAt=now+40000+int(20001);ringEnd=now+7000;
+    audio.play('ring');phone.classList.add('ringing');
+  }
+  if(ringEnd){
+    const host=$('dialog[open]')||main;
+    if(phone.parentNode!==host)host.append(phone);
+    const label='Ответить · '+Math.ceil((ringEnd-now)/1000);
+    if(!phone.textContent.includes(label))phone.innerHTML='<span>☎</span> '+label;
+  }
+}
+function siegeStart(now){
+  if(ringEnd){hangup();ringAt=now+6500}
+  closePapers();stopCharge();siege.hidden=false;breach=now+5000;nextHit=now;
+  $('#book').disabled=$('#poster').disabled=phone.disabled=true;
+  enter('siege','Штурм');
+}
+$('#shock').onclick=()=>{
+  if(!breach||energy<15||performance.now()>=breach)return;
+  energy-=15;breach=0;siege.hidden=true;
+  $('#book').disabled=$('#poster').disabled=phone.disabled=false;
+  setQuiet(false);flash=performance.now();audio.play('shock');
+  enter('closed','Закрыто');
+};
+function outage(){
+  stopEquipment();closePapers();repel();switchUV(false);endEvent();
+  fatal=true;impact=false;near=reading=recoil=progress=0;
+  main.classList.add('outage');enter('outage','Нет питания');
+  setQuiet(true);
+}
+function equipment(now){
+  if(glassAt&&now-glassAt>=730){glassAt=0;main.classList.remove('glass')}
+  if(state==='outage'){
+    shutter=Math.max(0,shutter-(now-lastPower)/650);lastPower=now;
+    if(now-since>=5000)startAlarm(false,'В будке закончилось питание.');
+    return;
+  }
+  if(fatal||warnings>=3){
+    if(fatal&&state==='leaving'&&now-since>=2900)setQuiet(true);
+    return;
+  }
+  const dt=Math.max(0,now-lastPower)/1000;lastPower=now;
+  energy=Math.min(100,Math.max(0,energy+dt*((charging?8:0)-(main.classList.contains('uv')?1.6:0)-shutter*1.1)));
+  battery.textContent='Энергия: '+(energy<16?energy.toFixed(1):Math.floor(energy))+'%';
+  battery.classList.toggle('low',energy<=25);
+  if(!energy){outage();return}
+  if(breach){
+    if(now>=breach){shutter=0;startAlarm(false,'Существо выломало ставни.');return}
+    $('#siege progress').value=breach-now;
+    $('#shock').disabled=energy<15;
+    if(now>=nextHit){audio.knock();nextHit=now+650}
+  }
+  calls(now);
+  if(now>=falseAt&&['talking','checking','coming'].includes(state)){
+    phantom=now+390;falseAt=now+15000+int(24000);
+  }
+  const dwell=reading?now-reading:0;
+  setQuiet((deadline&&deadline-now<=2500)||(breach&&breach-now<=2500)||
+    (dwell>=6300&&dwell<8800));
+  if(dwell>=8800&&!glassAt&&!deadline){
+    glassAt=now;main.classList.add('glass');audio.play('scream');audio.knock();
+    closePapers();
+  }
+}
+
 let startTime=0,passed=0,repelled=0,warnings=0,warningUntil=0;
 let fatal=false,impact=false,flashUntil=0,answer='',answerTime=0;
 const details={
@@ -511,16 +659,23 @@ ask.onclick=()=>{
 };
 function decide(admit){
   const danger=!!violation(person);
+  if(!danger&&restrictions.some(([,test])=>test(person))){
+    if(admit)warn('Вы нарушили приказ штаба.');
+    return;
+  }
   if(admit){
     if(danger){fatal=true;repel()}
     else passed++;
   }else if(danger){
     repelled++;impact=true;
   }else{
-    warnings++;
-    result.textContent='Диспетчер · Ошибка протокола. Вы отказали сотруднику ('+warnings+'/3).';
-    result.className='error';result.hidden=false;warningUntil=performance.now()+4000;
+    warn('Вы отказали сотруднику.');
   }
+}
+function warn(message){
+    warnings++;
+    result.textContent='Диспетчер · '+message+' ('+warnings+'/3).';
+    result.className='error';result.hidden=false;warningUntil=performance.now()+4000;
 }
 function closePapers(){
   for(const el of document.querySelectorAll('dialog[open]'))el.close();
@@ -574,7 +729,7 @@ function resetNight(){
   $('#special').textContent=night===1?'Не задерживайтесь над бумагами. За стеклом кто-то есть.':
     'Уточняйте цель. Обратная речь, угрозы или красная вспышка глаз — отказ. Наблюдатель гасит лампу. Нажмите на глаза, включите УФ или закройте ставни за 6 секунд.';
   nextWatch=night===1?Infinity:performance.now()+(night===2?49000:24000)+int(15000);
-  nextNoise=nextVision=performance.now()+151000+int(9000);
+  nextNoise=nextVision=performance.now()+106000+int(9000);
   watchDeath=heavy=false;
   reading=near=recoil=0;
 }
@@ -598,7 +753,7 @@ function restoreText(){
 function stopReading(){
   restoreText();
   if(near>=1&&state!=='alarm'&&state!=='end'){
-    audio.knock();recoil=performance.now();
+    if(!glassAt)audio.knock();recoil=performance.now();
   }
   reading=near=0;
   main.append(watch);
@@ -606,7 +761,8 @@ function stopReading(){
 for(const paper of document.querySelectorAll('dialog:not(#cover)')){
   paper.addEventListener('close',stopReading);
 }
-function startAlarm(observer){
+function startAlarm(observer,reason=''){
+  deathReason=reason;stopEquipment();endEvent();
   watchDeath=observer;fatal=true;
   repel();near=reading=recoil=0;
   restoreText();closePapers();switchUV(false);
@@ -617,14 +773,15 @@ function pressure(now){
   const paper=$('dialog[open]');
   const open=['idle','coming','talking','checking'].includes(state);
   if(deadline&&now>=deadline){startAlarm(true);return}
-  if(!deadline&&now>=nextWatch&&open&&now-startTime<6*hour-6500){
+  if(!deadline&&!ringEnd&&!silence&&!glassAt&&(lure||now>=nextWatch)&&open&&(lure||now-startTime<6*hour-6500)){
+    lure=false;
     deadline=now+6000;switchUV(false);
     watch.hidden=false;audio.roof();
   }
   if(deadline&&watch.parentNode!==(paper||main))(paper||main).append(watch);
-  if(open&&paper&&paper.id!=='wanted'){
-    if(!reading)reading=now;
-    near=Math.min(1,Math.max(0,(now-reading-5800)/3000));
+  if(open&&paper&&['pass','rules'].includes(paper.id)){
+    if(!reading&&!glassAt)reading=now;
+    if(reading)near=Math.min(1,Math.max(0,(now-reading-6300)/2500));
   }
   if(now-startTime<3*hour)return;
   if(!heavy){audio.weight(true);heavy=true}
@@ -661,7 +818,7 @@ function finish(end){
     completed=Math.max(completed,night);
     try{localStorage.setItem(saveKey,String(completed))}catch{storageWarning()}
   }
-  endEvent();switchUV(false);
+  stopEquipment();audio.end();endEvent();switchUV(false);
   closePapers();
   $('main').classList.remove('alarm');
   result.hidden=true;
@@ -671,8 +828,8 @@ function finish(end){
   $('#headline').textContent={win:night===3?'Вы выжили':'Смена сдана',death:'Вы погибли',fired:'Вы уволены'}[end];
   $('#brief').textContent={
     win:'Рассвело. Сменщик уже у ворот.',
-    death:watchDeath?'Наблюдатель проник через вентиляцию.':'Вы впустили существо в Сектор Б.',
-    fired:'Диспетчер отключил вашу рацию. Три сотрудника получили необоснованный отказ.'
+    death:deathReason?deathReason:watchDeath?'Наблюдатель проник через вентиляцию.':'Вы впустили существо в Сектор Б.',
+    fired:'Диспетчер отключил вашу рацию. Три нарушения протокола.'
   }[end]+'\nПропущено сотрудников — '+passed+'\nОтбито аномалий — '+repelled+'\nПредупреждений — '+warnings;
   $('#start').textContent='Сыграть ещё раз';
   selectNight(end==='win'?night+1:night);
@@ -683,7 +840,7 @@ cover.oncancel=e=>e.preventDefault();
 $('#start').onclick=()=>{
   cover.close();
   $('header').append($('#tools'));
-  resetNight();prepareShift();
+  resetNight();prepareShift();startEquipment();
   startTime=performance.now();
   passed=repelled=warnings=warningUntil=flashUntil=progress=boom=shutter=0;
   fatal=impact=false;queue=[];person=null;answer='';
@@ -692,21 +849,48 @@ $('#start').onclick=()=>{
 };
 function tick(now){
   if(state==='intro'||state==='end')return;
+  equipment(now);
   if(!fatal&&warnings<3){
     pressure(now);
     if(!fatal)nightEvents(now);
-    if(night>1&&state==='idle'&&now-since>(night===2?9500:5200)&&!$('dialog[open]'))call.onclick();
+    if(state==='idle'&&now-since>arrival&&!$('dialog[open]'))call.onclick();
   }
   if(now>=warningUntil)result.hidden=true;
   const minutes=Math.min(360,Math.floor(Math.max(0,now-startTime)*60/hour));
   const clock=[Math.floor(minutes/60),minutes%60].map(n=>String(n).padStart(2,'0')).join(':');
   if($('time').textContent!==clock)$('time').textContent=clock;
   // A consequence already triggered takes priority over dawn.
-  if(minutes===360&&!fatal&&warnings<3&&!impact)finish('win');
+  if(minutes===360&&!fatal&&warnings<3&&!impact&&!breach&&!deadline)finish('win');
 }
+// Fixed, grainy monochrome portrait. Irregular sockets and a stretched jaw.
+function portraitOfIntruder(){
+  const face=layer(),g=face.getContext('2d');
+  const pixels=g.createImageData(800,450);
+  for(let y=0;y<450;y++)for(let x=0;x<800;x++){
+    const u=(x-400)/210,v=(y-203)/212;
+    const a=Math.abs(u),r=u*u*(1+.28*v)+v*v*.53;
+    const pit=Math.hypot((a-.47)*3.1,(v+.24+.11*u)*4.7);
+    const mouth=Math.hypot(u*1.72,(v-.80+.65*u*u)*2.65);
+    let value=158-144*r+29*Math.sin(u*11+v)-25*u;
+    value+=55*Math.exp(-((a*6)**2+v*v*6));
+    value-=150*Math.exp(-(pit**4)*.62);
+    value-=86*Math.exp(-((a-.16)**2*150+(v-.16)**2*68));
+    value-=110*Math.exp(-((a-.33+v*.18)**2*54+(v-.22)**2*18));
+    if(pit<.55)value=217-pit*75;
+    if(pit<.27)value=2;
+    if(mouth<1.17)value*=Math.max(.02,(mouth-.94)*3);
+    if(mouth<.97&&a<.52){
+      const tooth=Math.abs((a*11)%1-.5);
+      if(tooth<.46&&mouth>.56+.36*tooth+.08*Math.sin(61*u))value=165*mouth-tooth*106;
+    }
+    value+=rand(35)-20+8*Math.sin(y*2.7)+7*Math.cos(x*.57+v*7);
+    const i=(y*800+x)*4;
+    pixels.data[i]=value*1.28;pixels.data[i+1]=value*.82;pixels.data[i+2]=value*.75;pixels.data[i+3]=255;
+  }
+  g.putImageData(pixels,0,0);return face;
+}
+const intruder=portraitOfIntruder();
 function scare(ms){
-  box(0,0,800,450,'#000e');
-  glow(400,200,600,480,'rgba(230,15,4,'+(.34+.23*Math.sin(ms*.011))+')');
   if(ms>=1420){
     box(0,0,800,450,'black');
     const k=Math.max(0,1-(ms-1420)/360);
@@ -716,22 +900,14 @@ function scare(ms){
     }
     return;
   }
-  if(ms<500)return;
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const zoom=1+Math.min(.6,ms/315);
   c.save();
-  c.translate(400+int(14)-7,258+int(12)-6);
-  const zoom=Math.min(2.95,.42+(ms-500)/81);
-  c.scale(zoom,zoom);
-  c.beginPath();c.ellipse(0,-5,152,214,0,0,7);c.fillStyle='#050203';c.fill();
-  for(const d of [-1,0,1]){
-    const x=d*66,y=d?-27:-104;
-    glow(x,y,70,43,'#ff1900');box(x-24,y-6,48,13,'#fff2c4');box(x-4,y-8,8,17,'#170405');
-  }
-  for(let i=-9;i<=9;i++){
-    const y=95-i*i*.68;
-    poly('#c49076',i*10,y,i*10+9,y,i*10+4,y+12+int(22));
-  }
+  c.translate(400+int(10)-5,220+int(16)-8);c.scale(zoom,zoom);
+  c.drawImage(intruder,-400,-207);
   c.restore();
-  if(ms>635&&ms<835&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+  if(!reduced&&ms<110)box(0,0,800,450,ms<52?'#fff':'#ff0811b5');
+  if(ms>400&&ms<535&&!reduced){
     c.globalCompositeOperation='difference';box(0,0,800,450,'white');c.globalCompositeOperation='source-over';
   }
   for(let i=0;i<16;i++){
@@ -744,12 +920,13 @@ allow.onclick=()=>{
   decide(true);
   enter('leaving','Проход');
 };
-let state='intro',since=0,progress=0,shutter=0,phrase='',typed=0,steps=0;
+let arrival=2500,state='intro',since=0,progress=0,shutter=0,phrase='',typed=0,steps=0;
 function enter(next,label){
+  if(next==='idle')arrival=2000+int(1001);
   state=next;since=performance.now();
   $('#status').textContent=label;
   call.disabled=state!=='idle';
-  gate.disabled=['blackout','radio','leaving','closing','opening','locked'].includes(state);
+  gate.disabled=['outage','siege','blackout','radio','leaving','closing','opening','locked'].includes(state);
   gate.querySelector('span').textContent=['locked','closed','opening'].includes(state)?'Открыть ставни':'Закрыть ставни';
   dialog.hidden=!['talking','checking'].includes(state);
   ask.hidden=state!=='checking'||!!answer;
@@ -795,18 +972,21 @@ function frame(now){
   }else if(state==='leaving'){
     boom=Math.min(1,elapsed/800,Math.max(0,(3000-elapsed)/800));
     progress=Math.max(0,1-elapsed/2200);
-    if(!fatal&&elapsed>=3000)enter('idle','Ожидание');
+    if(!fatal&&elapsed>=3000){if(warnings>=3)finish('fired');else enter('idle','Ожидание')}
     if(fatal&&elapsed>=5400){
       startAlarm(false);
     }
   }else if(state==='alarm'){
-    if(elapsed>=1900)finish('death');
+    if(elapsed>=2800)finish('death');
   }else if(state==='closing'){
     shutter=Math.min(1,elapsed/830)**1.5;
     if(shutter===1){progress=0;audio.clang();enter('locked','Закрыто')}
   }else if(state==='locked'){
-    if(impact&&elapsed>=260){audio.attack();impact=false}
-    if(elapsed>=1000){
+    if(impact&&elapsed>=260){
+      audio.attack();impact=false;
+      if(Math.random()<.5)siegeStart(now);
+    }
+    if(state==='locked'&&elapsed>=1000){
       if(warnings===3)finish('fired');
       else enter('closed','Закрыто');
     }
@@ -817,6 +997,10 @@ function frame(now){
   }
   render(now/1000);
   if(state==='blackout')darkness(now-since);
+  if(phantom>now)box(0,0,800,450,phantom-now>270?'#03060899':'#33151525');
+  if(flash&&now-flash<170)box(0,0,800,450,'#b4eaffca');
+  if(state==='outage')box(0,0,800,450,'#000000fa');
+  else if(glassAt&&now-glassAt<730&&state!=='end'&&state!=='alarm')scare(now-glassAt);
   if(state==='alarm')scare(Math.max(0,now-since));
   requestAnimationFrame(frame);
 }

@@ -12,6 +12,7 @@
 <canvas id="scene" width="800" height="450" aria-label="Ночной лес и мокрая дорога за окном КПП"></canvas>
 <header>
 <strong><i></i>КПП-07</strong><span class="shift">Ночная смена</span>
+<span id="battery">Энергия 100%</span>
 <span id="status" role="status">Ожидание</span>
 <time>00:00</time>
 <div id="tools"><button id="sound" aria-label="Выключить звук"><canvas width="18" height="16"></canvas></button>
@@ -23,6 +24,10 @@
 <button hidden id="allow" aria-label="Пропустить (выдать пропуск)"><canvas width="20" height="18"></canvas>Пропустить</button>
 <button id="gate"><canvas width="20" height="18"></canvas><span>Закрыть ставни</span></button>
 </footer>
+<button id="charge">Подзарядка щитка</button>
+<button id="phone"><span>☎</span> Телефон</button>
+<div hidden id="siege"><label>Прочность ставен <progress max="5000" value="5000"></progress></label><button id="shock">РАЗРЯД · −15%</button></div>
+<dialog id="orders"><small>ПОЛЕВОЙ ТЕЛЕФОН · КПП-07</small><h2>Журнал связи</h2>Сверьте код со словом в планшете. Приказы без кода ложные. Настоящие действуют до конца ночи.<div id="messages"></div><form method="dialog"><button>Закрыть</button></form></dialog>
 <button id="uv" class="lamp" aria-pressed="false">УФ-лампа</button>
 <button id="poster" aria-label="Ориентировки на смену"><strong>РОЗЫСК</strong><canvas width="42" height="23"></canvas>Ориентировки<br>на смену</button>
 <dialog id="wanted" aria-labelledby="wantedTitle">
@@ -46,6 +51,7 @@
     <li>Нужна печать «ОДОБРЕНО». Нет печати или «АННУЛИРОВАНО» — отказ.</li>
     <li>Сверьте имя с плакатом слева. Пропавших не впускайте.</li>
     <li>Включите УФ. Без кода SEC-07 пропуск поддельный.</li>
+    <li id="word"></li>
     <li id="special"></li>
   </ol>
   <p>Закройте ставни, если гость путает имя, скрывает цель, говорит о чужой коже или забывает дышать. Следите за глазами и пропорциями тела.</p>
@@ -69,9 +75,9 @@
 <dialog id="cover" aria-labelledby="headline">
   <div id="badge">18.12.2026 · 00:00 — 06:00</div>
   <h1 id="headline">КПП-07: <span>Ночная смена</span></h1>
-  <div id="brief">Проверяйте пропуска до 06:00. Три отказа сотрудникам — увольнение. Одно существо за шлагбаумом — смерть.</div>
+  <div id="brief">Доживите до 06:00. Удерживайте подзарядку. При штурме нажмите «Разряд» за 5 секунд. Три отказа сотрудникам — увольнение. Одно существо за шлагбаумом — смерть.</div>
 <nav id="nights" aria-label="Выбор смены"><button>Ночь 1</button><button>Ночь 2</button><button>Ночь 3</button></nav>
-<div id="mission"></div><small id="save"></small>
+<div id="mission"></div><small id="risk">Громкие скримеры и вспышки света</small><small id="save"></small>
   <button id="start">Заступить на смену</button>
 </dialog>
 </main>

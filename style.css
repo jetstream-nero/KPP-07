@@ -196,3 +196,55 @@ dialog:not(#cover){max-height:96dvh}
  #rules{font-size:min(2.85vh,11px);width:96vw;max-width:70em}
  #cover #tools{font-size:9px}
 }
+#risk{margin-top:.7em;color:#cfaa87}
+#battery{color:#abd9b6;letter-spacing:0;white-space:nowrap}
+#battery.low{color:#ff664c}
+#uv{bottom:11.5%}
+#charge,#phone{position:absolute;z-index:3;font-size:.86em;background:linear-gradient(#3a3930,#1d201c);border:2px solid #736948;color:#fce3a2;box-shadow:0 3px 0 #090a0a,0 5px 10px #000b}
+#charge{bottom:3%;left:5%;width:14%;height:6.5%;touch-action:none;user-select:none;-webkit-user-select:none}
+#phone{bottom:19%;right:5%;width:14%;height:7%;gap:.45em}
+#phone span{font-size:1.75em}
+#charge:hover,#phone:hover{filter:brightness(1.3)}
+#phone.ringing{animation:bell .28s alternate infinite;background:#9c3816;border-color:#ffc260;color:white}
+@keyframes bell{to{background:#bd471f;box-shadow:0 0 15px #f94}}
+#messages p{margin:.7em 0;color:#482f1d}
+#siege{z-index:5;position:absolute;left:50%;top:48%;translate:-50% -50%;width:min(90%,24em);background:#130a09eb;padding:1.3em;color:#ffc4a4;border:1px solid #ba5941;text-align:center;text-transform:uppercase}
+progress{display:block;width:100%;margin:.65em 0 1em;accent-color:#e34d32}
+#shock{padding:.75em;width:100%;background:#a62218;border:2px solid #ff8866;color:white;font-size:1.2em;box-shadow:0 3px #490800}
+#shock:hover{filter:brightness(1.25)}
+main.charging:before{content:'';position:absolute;inset:0;background:#020609ed;z-index:8;pointer-events:none}
+main.charging :is(#charge,header){z-index:9}
+main.charging #charge{background:#215c43}
+main.charging #watch{visibility:hidden}
+main.outage>*:not(canvas){visibility:hidden}
+main.silent #scene{filter:brightness(.68)}
+@media(max-aspect-ratio:6/5){
+ #uv{bottom:18%}
+ #charge,#phone{width:26%;height:6%;font-size:clamp(10px,2.4vw,14px)}
+ #charge{left:2%;bottom:26%}
+ #phone{right:2%;bottom:26%}
+ section{bottom:33%}
+ #battery{font-size:.87em}
+ #status{font-size:0}
+}
+@media(max-height:500px){
+ #charge,#phone{font-size:9px}
+ #charge{bottom:2%;height:8%}
+ #risk{display:none}
+}
+dialog #phone{position:fixed;right:2%;bottom:3%;width:max-content;padding:.6em 1em;height:auto}
+#messages{white-space:pre-line;margin:1em 0;line-height:1.28}
+#orders{font-size:clamp(11px,2dvh,17px)}
+#risk{font-size:.75em}
+@media(max-aspect-ratio:6/5){
+ #charge,#phone{bottom:inherit;top:inherit}
+ #charge{top:11%;height:4%;left:1%;font-size:9px}
+ #phone{top:11%;height:5%;right:1%}
+ #watch{top:18%}
+ section{bottom:29%}
+ #poster{top:17%}
+}
+@media(max-width:850px){.shift{display:none}}
+main.glass>*:not(canvas,dialog){visibility:hidden}
+main.glass #scene{filter:none}
+#messages{overflow-wrap:anywhere}
