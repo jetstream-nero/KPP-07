@@ -99,3 +99,39 @@ main.alarm #scene{animation:tremor .14s steps(2) infinite}
   75%{translate:.3vw .5vh;scale:1.04}
 }
 @media(prefers-reduced-motion:reduce){main.alarm #scene{animation:none}}
+/* Shift equipment */
+#poster,#uv{position:absolute;z-index:2}
+#poster{top:48%;left:1.1%;width:10.8%;height:22%;flex-direction:column;gap:.45em;transform:rotate(-4deg);font-size:clamp(9px,1vw,17px);text-transform:uppercase;background:linear-gradient(120deg,#887352,#d1bc8a 48%,#897553);box-shadow:2px 6px 6px #000b;color:#31271c}
+#poster:before{content:"";position:absolute;top:-4px;background:#a59162ae;width:42%;height:11%;transform:rotate(8deg)}
+#poster strong{color:#741f16;border-block:1px solid;letter-spacing:.09em}
+#poster canvas{width:80%;max-height:42%}
+#poster:hover{filter:brightness(1.25)}
+#list article{display:flex;align-items:center;gap:1em;padding:.75em 0;border-bottom:1px dashed #796347;white-space:pre-line}
+#list{margin-bottom:1em}
+#list canvas{width:4.5em;border:3px solid #fff9;box-shadow:1px 2px 4px #26140755}
+#list strong{font-size:1.13em;color:#772b1c}
+.lamp{color:#ddd3ef;background:linear-gradient(#3d3549,#211e29);border:2px solid #79698a;padding:.52em .75em;box-shadow:0 3px #100f12,0 5px 8px #0006;gap:.55em}
+.lamp:before{content:"";width:.6em;height:.6em;background:#19141e;border:1px solid #837595;border-radius:50%}
+.lamp:hover{filter:brightness(1.24)}
+.lamp[aria-pressed=true]:before{background:#e8caff;box-shadow:0 0 10px 3px #ad5fff}
+.lamp[aria-pressed=true]{border-color:#c995ff;background:#4a2075}
+#uv{bottom:4%;left:5%;width:14%;height:6%}
+#pass .lamp{float:left}
+#strip{margin:1em 0;text-align:center;letter-spacing:.36em;background:repeating-linear-gradient(45deg,#39354722 0 2px,transparent 2px 4px);padding:.28em;border-block:1px solid #31284144}
+#strip span{visibility:hidden}
+.uv #scene{filter:grayscale(.85) sepia(1) hue-rotate(220deg) saturate(4) brightness(1.35)}
+.uv #pass,.uv #card{background:linear-gradient(120deg,#2c1559,#63369a,#261551);color:#ede2ff;border-color:#a078f1}
+.uv #pass :is(small,h2,#stamp){color:#e4d8ff}
+.uv #stamp.void{color:#ffb5ce}
+.uv #strip{background:#180e36a1;border-color:#b290ff}
+.uv #strip.valid span{visibility:visible;color:#a6fff3;text-shadow:0 0 9px cyan}
+main.blackout>*:not(canvas,dialog){opacity:.12;pointer-events:none}
+main.blackout #scene,main.alarm #scene{filter:none}
+@media(max-aspect-ratio:6/5){
+ #uv{bottom:18%;left:2%;width:26%;height:7%;padding:.2em;font-size:11px}
+ #poster{top:15%;width:clamp(86px,19%,125px);height:16%;font-size:9px}
+}
+@media(max-height:500px){
+ #poster{height:25%;gap:.15em;font-size:8px}
+ #uv{height:8%;bottom:2%;font-size:10px}
+}

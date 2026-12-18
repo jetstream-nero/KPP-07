@@ -224,9 +224,9 @@ const audio=(()=>{
     for(let i=0;i<data.length;i++)data[i]=rand(2)-1;
     play(380,.14,0,true);play(53,.025,0);play(54,.018,0);
   }
-  function play(freq,volume,duration,hiss=false){
+  function play(freq,volume,duration,hiss=false,delay=0){
     if(!ctx)return;
-    const time=ctx.currentTime,g=ctx.createGain();
+    const time=ctx.currentTime+delay,g=ctx.createGain();
     let src;
     if(hiss){
       src=ctx.createBufferSource();src.buffer=noise;src.loop=true;
@@ -238,12 +238,34 @@ const audio=(()=>{
     g.connect(master);
     g.gain.setValueAtTime(0,time);
     g.gain.linearRampToValueAtTime(volume,time+(duration ? .004 : .6));
-    src.start();
+    src.start(time);
     if(duration){
       g.gain.exponentialRampToValueAtTime(.0001,time+duration);src.stop(time+duration);
     }
   }
   return {start,mute:on=>{if(ctx)master.gain.setTargetAtTime(on?0:1,ctx.currentTime,.02)},
+    click:()=>{play(1050,.085,.045);play(2600,.17,.07,true)},
+    paper:()=>{for(let i=0;i<5;i++)play(1200+rand(2300),.074,.17,true,i*.038)},
+    tick:n=>{play(n%2?1240:950,.045,.054);play(2600,.08,.04,true)},
+    whisper:()=>{
+      if(!ctx)return;
+      play(3600,.08,1.5,true);
+      // Voiceless syllables through two shifting vocal resonances.
+      for(const [hz,level] of [[550,.105],[1610,.055]]){
+        const src=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain();
+        src.buffer=noise;filter.type='bandpass';filter.Q.value=5;
+        src.connect(filter);filter.connect(gain);gain.connect(master);
+        gain.gain.value=0;
+        for(const offset of [.17,.39,.66,.89,1.21,1.99,2.25,2.54,2.89,3.3]){
+          const at=ctx.currentTime+offset;
+          filter.frequency.linearRampToValueAtTime(hz*(.65+rand(.9)),at);
+          gain.gain.setValueAtTime(0,at);
+          gain.gain.linearRampToValueAtTime(level,at+.06);
+          gain.gain.linearRampToValueAtTime(0,at+.21);
+        }
+        src.start();src.stop(ctx.currentTime+3.7);
+      }
+    },
     step:p=>{play(420,.18+p*.45,.32,true);play(78,.04+p*.08,.22)},
     key:()=>play(1800,.065,.044,true),
     slide:()=>play(730,.25,.96,true),
@@ -293,17 +315,117 @@ const profiles=[
 const pick=a=>a[int(a.length)];
 const draw=a=>a.splice(int(a.length),1)[0];
 let queue=[],person,boom=0;
+const main=$('main'), lamps=document.querySelectorAll('.lamp');
+let missing=new Set(),schedule=[],lastTick=0;
+function switchUV(on){
+  main.classList.toggle('uv',on);
+  for(const lamp of lamps)lamp.setAttribute('aria-pressed',String(on));
+}
+for(const lamp of lamps)lamp.onclick=()=>{
+  audio.click();
+  switchUV(!main.classList.contains('uv'));
+};
+$('#poster').onclick=()=>{audio.paper();$('#wanted').showModal()};
+
+function portrait(canvas,profile){
+  const g=canvas.getContext('2d'),n=profiles.indexOf(profile);
+  const rect=(x,y,w,h,color)=>{g.fillStyle=color;g.fillRect(x,y,w,h)};
+  const ink='#28241e',skin='#cdb999',shade='#85725b';
+  rect(0,0,32,38,shade);
+  for(let y=1;y<38;y+=3)rect(0,y,32,1,'#b09a78');
+  rect(4,32,24,6,ink);rect(0,35,32,3,ink);
+  rect(12,24,8,9,shade);
+  const x=6+n%3;
+  rect(x,7,32-2*x,17,skin);rect(x+2,24,28-2*x,4,skin);
+  rect(x,8,3,16,shade);rect(x,4,32-2*x,5,ink);
+  rect(x+2,2,28-2*x,3,ink);rect(x,8,4+n%7,3,ink);
+  if(n%2)rect(24,7,3,22,ink);
+  for(const dx of [10,18]){
+    rect(dx,13,5,1,ink);rect(dx+1,15,2,2,ink);
+    if(n%3===0)g.strokeRect(dx-.5,14.5,5,4);
+  }
+  rect(15,16,2,5,shade);rect(13,23,6,1,ink);
+  if(n%4===0)rect(12,22,8,2,ink);
+}
+function prepareShift(){
+  switchUV(false);
+  const pool=profiles.slice(),list=$('#list');
+  list.replaceChildren();missing.clear();
+  const mini=$('#poster canvas').getContext('2d');
+  mini.clearRect(0,0,42,23);
+  mini.imageSmoothingEnabled=false;
+  const count=2+int(2);
+  for(let i=0;i<count;i++){
+    const profile=draw(pool),[name,job,,width,height]=profile;
+    missing.add(name);
+    const row=document.createElement('article'),img=layer();
+    img.width=32;img.height=38;portrait(img,profile);
+    mini.drawImage(img,(3-count)*7+14*i,3,13,17);
+    const label=document.createElement('div'),title=document.createElement('strong');
+    title.textContent=name+' · '+job;
+    label.append(title,'\nРост около '+Math.round(174*height)+' см, '+
+      (width<.95?'узкие плечи':width>1.07?'широкие плечи':'среднее телосложение'));
+    row.append(img,label);list.append(row);
+  }
+  lastTick=0;
+  const types=['radio','blackout'];
+  schedule=[{at:35000+int(30000),type:draw(types)},{at:125000+int(30000),type:draw(types)}];
+  if(int(2))schedule.push({at:210000+int(25000),type:pick(['radio','blackout'])});
+}
+function endEvent(){
+  main.classList.remove('blackout');
+  for(const el of [$('#book'),$('#poster'),...lamps,sound])el.disabled=false;
+  result.hidden=true;
+}
+function nightEvents(now){
+  const elapsed=now-startTime,second=Math.floor(elapsed/1000);
+  if(second>=270&&second<300&&second!==lastTick){
+    lastTick=second;audio.tick(second);
+  }
+  if(state==='radio'||state==='blackout'){
+    if(now-since>=4000){endEvent();enter('idle','Ожидание')}
+    return;
+  }
+  if(state!=='idle'||!schedule.length||elapsed<schedule[0].at||elapsed>295000||
+     now<warningUntil||document.querySelector('dialog[open]'))return;
+  const {type}=schedule.shift();
+  enter(type,'Помехи');
+  if(type==='radio'){
+    audio.whisper();
+    result.className='';
+    result.textContent=pick(['Рация · …не открывай ему… я всё ещё в лесу…','Рация · …он взял мой пропуск… ты меня слышишь?..']);
+    result.hidden=false;warningUntil=now+4000;
+  }else{
+    audio.click();main.classList.add('blackout');
+    for(const el of [$('#book'),$('#poster'),...lamps,sound])el.disabled=true;
+  }
+}
+function darkness(ms){
+  const flicker=ms<430&&Math.sin(ms*.024)>0||ms>3770&&ms<3870;
+  box(0,0,800,450,flicker?'#01030a88':'#01030af7');
+  if(ms>1780&&ms<2230){
+    glow(419,210,144,157,'#77979788');
+    poly('#010406',370,328,380,172,402,149,406,111,426,111,430,149,452,172,467,328);
+    c.beginPath();c.ellipse(416,105,19,32,0,0,7);c.fillStyle='#010406';c.fill();
+    for(const x of [407,421])box(x,105,4,2,'#d7e8d0');
+  }
+}
+
 function generate(){
   if(!queue.length){
-    const people=profiles.slice();
-    const faults=['name','expiry','sector','stamp','speech','eyes',null,null,null,null,null,null];
-    while(people.length)queue.push([draw(people),draw(faults)]);
+    const people=profiles.slice(),legacy=['name','expiry','sector','stamp','speech','eyes'];
+    const faults=['uv',null,null,null,null,null,null];
+    while(faults.length<profiles.length-missing.size)faults.push(draw(legacy));
+    while(people.length){
+      const profile=draw(people);
+      queue.push([profile,missing.has(profile[0])?'missing':draw(faults)]);
+    }
   }
   const [[name,job,purpose,width,height],fault]=queue.pop();
-  const spoken=fault==='name'?pick(profiles.filter(p=>p[0]!==name))[0]:name;
+  const spoken=fault==='name'?pick(profiles.filter(p=>p[0]!==name&&!missing.has(p[0])))[0]:name;
   const message=fault==='speech'?pick(['Зачем иду? Не скажу.','На мне чужая кожа. '+purpose,'Я… не помню, как дышать. '+purpose]):purpose;
   const greeting=pick(['Доброй ночи. Я ','Здравствуйте. Меня зовут ','Вечер добрый. Я ']);
-  return {name,job,width,height,spoken,phrase:greeting+spoken+'. '+message,
+  return {marked:fault!=='uv',name,job,width,height,spoken,phrase:greeting+spoken+'. '+message,
     sector:pick(fault==='sector'?['Сектор А','Закрытый']:['Сектор Б','Общий']),
     expiry:pick(fault==='expiry'?['2026-12-17','2025-12-29']:[shiftDate,'2026-12-31','2027-01-03']),
     stamp:fault==='stamp'?pick(['АННУЛИРОВАНО','']):'ОДОБРЕНО',
@@ -311,6 +433,8 @@ function generate(){
     eye:pick(['#fff4c9','#cbecff','#d9ffc9']),eyeWidth:7+int(5)};
 }
 function violation(p){
+  if(missing.has(p.name))return 'В ориентировке';
+  if(!p.marked)return 'Нет водяного знака';
   if(p.name!==p.spoken)return 'Имя не совпадает';
   if(p.expiry<shiftDate)return 'Пропуск просрочен';
   if(!['Сектор Б','Общий'].includes(p.sector))return 'Запрещённый сектор';
@@ -321,8 +445,10 @@ function violation(p){
 }
 const allow=$('#allow'),card=$('#card'),result=$('output');
 icon(allow,'#a4f6bd',Array.from({length:15},(_,i)=>[i+1,i<5?8+i:18-i,3,3]));
-$('#book').onclick=()=>$('#rules').showModal();
+$('#book').onclick=()=>{audio.paper();$('#rules').showModal()};
 card.onclick=()=>{
+  audio.paper();
+  $('#strip').classList.toggle('valid',person.marked);
   for(const field of ['name','job','sector','expiry','stamp']){
     $('#'+field).textContent=field==='expiry'?formatDate(person.expiry):person[field];
   }
@@ -350,7 +476,7 @@ const details={
 ask.onclick=()=>{
   if(state!=='checking'||answer)return;
   ask.hidden=true;
-  const reaction=violation(person)?pick(['reverse','rage','flash']):'normal';
+  const reaction=person.marked&&!missing.has(person.name)&&violation(person)?pick(['reverse','rage','flash']):'normal';
   answer=details[person.name];
   if(reaction==='reverse')answer=[...person.phrase].reverse().join('');
   if(reaction==='rage')answer='ОТКРОЙ ОКНО. СЕЙЧАС ЖЕ. Я ЗНАЮ, ЧТО ТЫ ТАМ.';
@@ -376,6 +502,7 @@ function closePapers(){
   for(const el of document.querySelectorAll('dialog[open]'))el.close();
 }
 function finish(end){
+  endEvent();switchUV(false);
   closePapers();
   $('main').classList.remove('alarm');
   result.hidden=true;
@@ -394,6 +521,7 @@ function finish(end){
 cover.oncancel=e=>e.preventDefault();
 $('#start').onclick=()=>{
   cover.close();
+  prepareShift();
   startTime=performance.now();
   passed=repelled=warnings=warningUntil=flashUntil=progress=boom=shutter=0;
   fatal=impact=false;queue=[];person=null;answer='';
@@ -402,6 +530,7 @@ $('#start').onclick=()=>{
 };
 function tick(now){
   if(state==='intro'||state==='end')return;
+  nightEvents(now);
   if(now>=warningUntil)result.hidden=true;
   const minutes=Math.min(360,Math.floor(Math.max(0,now-startTime)*60/hour));
   const clock=[Math.floor(minutes/60),minutes%60].map(n=>String(n).padStart(2,'0')).join(':');
@@ -442,7 +571,7 @@ function enter(next,label){
   state=next;since=performance.now();
   $('#status').textContent=label;
   call.disabled=state!=='idle';
-  gate.disabled=['leaving','closing','opening','locked'].includes(state);
+  gate.disabled=['blackout','radio','leaving','closing','opening','locked'].includes(state);
   gate.querySelector('span').textContent=['locked','closed','opening'].includes(state)?'Открыть ставни':'Закрыть ставни';
   dialog.hidden=!['talking','checking'].includes(state);
   ask.hidden=state!=='checking'||!!answer;
@@ -508,6 +637,7 @@ function frame(now){
     if(!shutter)enter('idle','Ожидание');
   }
   render(now/1000);
+  if(state==='blackout')darkness(now-since);
   if(state==='alarm')scare(Math.max(0,now-since));
   requestAnimationFrame(frame);
 }

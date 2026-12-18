@@ -22,6 +22,15 @@
 <button hidden id="allow" aria-label="Пропустить (выдать пропуск)"><canvas width="20" height="18"></canvas>Пропустить</button>
 <button id="gate"><canvas width="20" height="18"></canvas><span>Закрыть ставни</span></button>
 </footer>
+<button id="uv" class="lamp" aria-pressed="false">УФ-лампа</button>
+<button id="poster" aria-label="Ориентировки на смену"><strong>РОЗЫСК</strong><canvas width="42" height="23"></canvas>Ориентировки<br>на смену</button>
+<dialog id="wanted" aria-labelledby="wantedTitle">
+  <small>АРХИВ КПП-07 · <span class="date"></span></small>
+  <h2 id="wantedTitle">Ориентировки на смену</h2>
+  Эти сотрудники числятся пропавшими. При совпадении имени немедленно закройте ставни.
+  <div id="list"></div>
+  <form method="dialog"><button>Закрыть</button></form>
+</dialog>
 <button id="book" aria-label="Инструкция смены КПП-07"><span>Правила</span></button>
 <button hidden id="card" aria-label="Проверить пропуск">Пропуск</button>
 <output hidden></output>
@@ -34,6 +43,8 @@
     <li>Разрешены только «Сектор Б» и «Общий». «Сектор А» и «Закрытый» — отказ.</li>
     <li>Пропуск должен действовать хотя бы до даты смены включительно.</li>
     <li>Требуется печать «ОДОБРЕНО». Если стоит «АННУЛИРОВАНО» или печати нет, откажите.</li>
+    <li>Проверьте имя по ориентировкам слева от окна. Пропавших не впускайте даже с настоящим пропуском.</li>
+    <li>Включите УФ-лампу. В защитной полосе должен светиться код SEC-07. Пустая полоса означает подделку.</li>
   </ol>
   <p>Немедленно закройте ставни, если посетитель путается в имени, скрывает цель визита, говорит о чужой коже или о том, что забыл, как дышать. Следите за нечеловеческими глазами и пропорциями тела.</p>
   <form method="dialog"><button>Закрыть</button></form>
@@ -48,6 +59,8 @@
     <dt>Действует до</dt><dd id="expiry"></dd>
     <dt>Печать</dt><dd id="stamp"></dd>
   </dl>
+  <div id="strip"><span>SEC-07</span></div>
+  <button type="button" class="lamp" aria-pressed="false">УФ-лампа</button>
   <form method="dialog"><button>Закрыть</button></form>
 </dialog>
 <dialog id="cover" aria-labelledby="headline">
