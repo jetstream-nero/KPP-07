@@ -72,3 +72,30 @@ dd{margin:0;text-align:right}
  #card{width:33vw}
 }
 @media(max-height:500px){#card{font-size:10px;height:11%;bottom:17%}#book span{font-size:10px}}
+#ask{float:right;padding:.38em .7em;border:1px solid #aa8550;color:#ffda92;font-size:.92em;background:#382c1f}
+#ask:hover{background:#65482c}
+#speech{clear:both}
+#reply{border-top:1px dashed #716354;padding-top:.45em;color:#ffdb9c}
+#cover{--accent:#ffc276;width:100%;height:100%;max-width:none;max-height:none;background:linear-gradient(#030809c9, #03090ba3 45%, #030506f7 85%);border:none;box-shadow:none;text-align:center;color:#eae4d7;font-size:clamp(14px,1.3vw,19px);animation:none}
+#cover[open]{display:flex;flex-direction:column;justify-content:safe center;align-items:center}
+#cover::backdrop{background:transparent}
+#badge{letter-spacing:.18em;color:var(--accent);font-size:.87em}
+#badge:before,#badge:after{content:'';display:inline-block;background:repeating-linear-gradient(110deg,transparent 0 4px,var(--accent) 4px 8px);width:2.5em;height:.8em;margin:0 1em}
+h1{font:900 clamp(36px,min(8vw,13vh),124px)/1 'Courier New',monospace;text-transform:uppercase;letter-spacing:.04em;margin:.32em 0;text-shadow:0 5px #100f0e,3px 0 #744331}
+h1 span{display:block;color:var(--accent);font-size:.43em;letter-spacing:.14em;margin-top:.25em}
+#brief{width:min(100%,36em);line-height:1.55;text-wrap:balance;white-space:pre-line}
+#start{margin-top:2em;padding:1em 2em;color:#201709;background:var(--accent);box-shadow:0 4px #65432d,0 0 30px #ffae4426;border:2px solid #ffffff50}
+#start:focus-visible{outline:2px solid #fff9;outline-offset:5px}
+#start:hover{filter:brightness(1.15)}
+#cover[data-end=death],#cover[data-end=fired]{--accent:#ff8468;background:linear-gradient(#140101bd,#0e0303f5)}
+#cover[data-end=win]{--accent:#a9ebce}
+main.alarm>*:not(canvas,dialog){visibility:hidden}
+@media(max-height:500px){#speech{min-height:0}#ask{padding:.1em .5em}#start{margin-top:1em}}
+@media(max-width:500px){#badge:before,#badge:after{display:none}#ask{font-size:10px}#speech{min-height:0}}
+main.alarm #scene{animation:tremor .14s steps(2) infinite}
+@keyframes tremor{
+  0%,100%{translate:-.6vw .6vh;scale:1.04}
+  40%{translate:.7vw -.8vh;scale:1.04}
+  75%{translate:.3vw .5vh;scale:1.04}
+}
+@media(prefers-reduced-motion:reduce){main.alarm #scene{animation:none}}

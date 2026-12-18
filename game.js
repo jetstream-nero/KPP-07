@@ -175,7 +175,10 @@ function visitor(p,t){
   c.beginPath();c.ellipse(0,-115,43,60,-.04,0,7);c.fillStyle='#020507';c.stroke();c.fill();
   for(const d of person.third?[-1,0,1]:[-1,1]){
     c.save();if(!d)c.translate(0,-29);
-    glow(d*17,-112,17,11,'#ede6b861');box(d*17-person.eyeWidth/2,-114,person.eyeWidth,3,person.eye);box(d*17-2,-115,5,5,person.eye);c.restore();
+    const red=t*1000<flashUntil;
+    if(red)glow(d*17,-112,36,29,'#ff0000');
+    const eye=red?'#ff3421':person.eye;
+    glow(d*17,-112,17,11,'#ede6b861');box(d*17-person.eyeWidth/2,-114,person.eyeWidth,3,eye);box(d*17-2,-115,5,5,eye);c.restore();
   }
   c.restore();
 }
@@ -244,6 +247,11 @@ const audio=(()=>{
     step:p=>{play(420,.18+p*.45,.32,true);play(78,.04+p*.08,.22)},
     key:()=>play(1800,.065,.044,true),
     slide:()=>play(730,.25,.96,true),
+    attack:()=>{
+      play(61,.32,.6);play(260,.6,.48,true);
+      play(2400,.1,1.65,true);play(1132,.035,1.35);play(1141,.03,1.25);
+    },
+    alarm:()=>{play(39,.25,2.7);play(44,.2,2.4);play(87,.1,2.2);play(600,.25,2,true)},
     clang:()=>{play(1300,.47,.31,true);[87,176,327,607].forEach((f,i)=>play(f,.16/(i+1),.68))}
   };
 })();
@@ -321,21 +329,115 @@ card.onclick=()=>{
   $('#stamp').classList.toggle('void',person.stamp!=='ОДОБРЕНО');
   $('#pass').showModal();
 };
-const log=[];
+const cover=$('#cover'),ask=$('#ask'),reply=$('#reply');
+const hour=50000;
+let startTime=0,passed=0,repelled=0,warnings=0,warningUntil=0;
+let fatal=false,impact=false,flashUntil=0,answer='',answerTime=0;
+const details={
+  Виктор:'Сменяю Сергея на посту у северных ворот.',
+  Вера:'Принимаю дежурство в третьем корпусе.',
+  Илья:'Две палеты кабеля со склада № 4.',
+  Анна:'В цехе № 2 барахлит датчик давления.',
+  Павел:'На первом этаже выбило автомат.',
+  Нина:'В конверте накладные на ночную поставку.',
+  Лев:'Клапан течёт в дальней насосной.',
+  Олег:'К шести нужна каша на сорок человек.',
+  Лидия:'Беру пробы у старого водозабора.',
+  Борис:'Смена в диспетчерской у путей.',
+  Зоя:'К трём приедет машина с запчастями.',
+  Юрий:'У основного насоса сгорел мотор.'
+};
+ask.onclick=()=>{
+  if(state!=='checking'||answer)return;
+  ask.hidden=true;
+  const reaction=violation(person)?pick(['reverse','rage','flash']):'normal';
+  answer=details[person.name];
+  if(reaction==='reverse')answer=[...person.phrase].reverse().join('');
+  if(reaction==='rage')answer='ОТКРОЙ ОКНО. СЕЙЧАС ЖЕ. Я ЗНАЮ, ЧТО ТЫ ТАМ.';
+  answerTime=performance.now();
+  if(reaction==='flash')flashUntil=answerTime+1000;
+  reply.hidden=false;
+  reply.textContent='…';
+};
 function decide(admit){
-  const reason=violation(person),correct=admit===!reason;
-  log.push({name:person.name,admit,correct,reason});
-  result.classList.toggle('error',!correct);
-  result.textContent=(correct?'Верно':'Ошибка')+' · '+(reason||'Обычный посетитель');
-  result.hidden=false;
-  setTimeout(()=>result.hidden=true,1000);
+  const danger=!!violation(person);
+  if(admit){
+    if(danger)fatal=true;
+    else passed++;
+  }else if(danger){
+    repelled++;impact=true;
+  }else{
+    warnings++;
+    result.textContent='Диспетчер · Ошибка протокола. Вы отказали сотруднику ('+warnings+'/3).';
+    result.className='error';result.hidden=false;warningUntil=performance.now()+4000;
+  }
+}
+function closePapers(){
+  for(const el of document.querySelectorAll('dialog[open]'))el.close();
+}
+function finish(end){
+  closePapers();
+  $('main').classList.remove('alarm');
+  result.hidden=true;
+  enter('end','Конец смены');
+  cover.dataset.end=end;
+  $('#badge').textContent='КПП-07 · '+$('time').textContent;
+  $('#headline').textContent={win:'Смена сдана',death:'Вы погибли',fired:'Вы уволены'}[end];
+  $('#brief').textContent={
+    win:'Рассвело. Сменщик уже у ворот.',
+    death:'Вы впустили существо в Сектор Б.',
+    fired:'Диспетчер отключил вашу рацию. Три сотрудника получили необоснованный отказ.'
+  }[end]+'\nПропущено сотрудников — '+passed+'\nОтбито аномалий — '+repelled+'\nПредупреждений — '+warnings;
+  $('#start').textContent='Сыграть ещё раз';
+  cover.showModal();
+}
+cover.oncancel=e=>e.preventDefault();
+$('#start').onclick=()=>{
+  cover.close();
+  startTime=performance.now();
+  passed=repelled=warnings=warningUntil=flashUntil=progress=boom=shutter=0;
+  fatal=impact=false;queue=[];person=null;answer='';
+  $('time').textContent='00:00';
+  enter('idle','Ожидание');
+};
+function tick(now){
+  if(state==='intro'||state==='end')return;
+  if(now>=warningUntil)result.hidden=true;
+  const minutes=Math.min(360,Math.floor(Math.max(0,now-startTime)*60/hour));
+  const clock=[Math.floor(minutes/60),minutes%60].map(n=>String(n).padStart(2,'0')).join(':');
+  if($('time').textContent!==clock)$('time').textContent=clock;
+  // A consequence already triggered takes priority over dawn.
+  if(minutes===360&&!fatal&&warnings<3&&!impact)finish('win');
+}
+function scare(ms){
+  box(0,0,800,450,'#000e');
+  glow(400,200,600,480,'rgba(230,15,4,'+(.34+.23*Math.sin(ms*.011))+')');
+  if(ms<500)return;
+  c.save();
+  c.translate(400+int(14)-7,208+int(12)-6);
+  const zoom=Math.min(1.3,.42+(ms-500)/240);
+  c.scale(zoom,zoom);
+  c.beginPath();c.ellipse(0,-5,152,214,0,0,7);c.fillStyle='#050203';c.fill();
+  for(const d of [-1,0,1]){
+    const x=d*66,y=d?-27:-104;
+    glow(x,y,70,43,'#ff1900');box(x-24,y-6,48,13,'#fff2c4');box(x-4,y-8,8,17,'#170405');
+  }
+  for(let i=-9;i<=9;i++){
+    const y=95-i*i*.68;
+    poly('#c49076',i*10,y,i*10+9,y,i*10+4,y+12+int(22));
+  }
+  c.restore();
+  for(let i=0;i<16;i++){
+    const y=int(430);
+    c.drawImage(c.canvas,0,y,800,3+i,int(90)-45,y,800,3+i);
+  }
 }
 allow.onclick=()=>{
   if(state!=='checking')return;
   decide(true);
   enter('leaving','Проход');
 };
-let state='idle',since=0,progress=0,shutter=0,phrase='',typed=0,steps=0;
+let state='intro',since=0,progress=0,shutter=0,phrase='',typed=0,steps=0;
 function enter(next,label){
   state=next;since=performance.now();
   $('#status').textContent=label;
@@ -343,13 +445,15 @@ function enter(next,label){
   gate.disabled=['leaving','closing','opening','locked'].includes(state);
   gate.querySelector('span').textContent=['locked','closed','opening'].includes(state)?'Открыть ставни':'Закрыть ставни';
   dialog.hidden=!['talking','checking'].includes(state);
+  ask.hidden=state!=='checking'||!!answer;
   card.hidden=allow.hidden=state!=='checking';
   call.hidden=state==='checking'||state==='leaving';
   if(state==='leaving'){allow.hidden=false;allow.disabled=true}
   else allow.disabled=false;
 }
 call.onclick=()=>{
-  steps=typed=0;
+  steps=typed=0;answer='';reply.hidden=true;flashUntil=0;
+  reply.textContent='';
   person=generate();phrase=person.phrase;
   $('#speech').textContent='';
   enter('coming','Шаги');
@@ -360,8 +464,9 @@ gate.onclick=()=>{
   if(state==='closed')enter('opening','Открытие');
   else enter('closing','Закрытие');
 };
-const startTime=performance.now();
+cover.showModal();
 function frame(now){
+  tick(now);
   const elapsed=Math.max(0,now-since);
   if(state==='coming'){
     progress=Math.min(1,elapsed/3600);
@@ -374,21 +479,36 @@ function frame(now){
       if(phrase[count-1]!==' ')audio.key();
     }
     if(typed===phrase.length)enter('checking','Проверка');
+  }else if(state==='checking'&&answer){
+    const text=answer.slice(0,Math.max(0,Math.floor((now-answerTime)/35)));
+    if(text&&text!==reply.textContent){reply.textContent=text;audio.key()}
   }else if(state==='leaving'){
     boom=Math.min(1,elapsed/800,Math.max(0,(3000-elapsed)/800));
     progress=Math.max(0,1-elapsed/2200);
-    if(elapsed>=3000)enter('idle','Ожидание');
+    if(!fatal&&elapsed>=3000)enter('idle','Ожидание');
+    if(fatal&&elapsed>=5400){
+      closePapers();$('main').classList.add('alarm');
+      audio.alarm();enter('alarm','Тревога');
+      gate.disabled=true;
+    }
+  }else if(state==='alarm'){
+    if(elapsed>=1900)finish('death');
   }else if(state==='closing'){
     shutter=Math.min(1,elapsed/830)**1.5;
     if(shutter===1){progress=0;audio.clang();enter('locked','Закрыто')}
-  }else if(state==='locked' && elapsed>=1000)enter('closed','Закрыто');
+  }else if(state==='locked'){
+    if(impact&&elapsed>=260){audio.attack();impact=false}
+    if(elapsed>=1000){
+      if(warnings===3)finish('fired');
+      else enter('closed','Закрыто');
+    }
+  }
   else if(state==='opening'){
     shutter=Math.max(0,1-elapsed/850);
     if(!shutter)enter('idle','Ожидание');
   }
-  const minutes=137+Math.floor((now-startTime)/60000);
-  const clock=[Math.floor(minutes/60)%24,minutes%60].map(n=>String(n).padStart(2,'0')).join(':');
-  if($('time').textContent!==clock)$('time').textContent=clock;
-  render(now/1000);requestAnimationFrame(frame);
+  render(now/1000);
+  if(state==='alarm')scare(Math.max(0,now-since));
+  requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
